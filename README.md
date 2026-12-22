@@ -41,7 +41,7 @@
 ### 界面与视觉
 
 - 拟态纸面：`FolkPaperBackground` 用确定性 Canvas 画纸纤维、斑点与角部云纹；`JbPaperCard` 多层阴影 + 渐变 + 内高光边。
-- 真实筊杯素材：`CupArt` 使用两张 512×512 RGBA 透明 PNG（阳面/阴面），待掷状态用 `ColorMatrix` 去饱和（0.55）+ 0.78 透明度；新素材为两张 512×512 RGBA 透明 PNG：阳面为老红木平面 + 磨旧金漆描边，阴面为朱红大漆凸面 + 金边，统一裁切为居中约 88% 画幅；`CupStage` 展示两枚筊杯及 1800ms 多阶段随机投掷动画，纯数学/时间轴在 `core/toss/TossChoreography.kt`（`TossTimeline`、`TossCupProfile`、`TossCupPose`、`DustParticle`），Compose 层只负责按进度渲染残影、翻转与 Canvas 冲击环/金尘/柔光；舞台行高 236dp、杯宽约 0.74 行宽，给抛物线和回弹留出空间。
+- 真实筊杯素材：`CupArt` 使用两张 512×512 RGBA 透明 PNG（阳面/阴面），待掷状态用 `ColorMatrix` 去饱和（0.55）+ 0.78 透明度；新素材为两张 512×512 RGBA 透明 PNG：阳面为**平整无凹陷的老红木实心平面**（仅边缘有薄金线与木块厚度）+ 磨旧金漆描边，阴面为朱红大漆凸面 + 金边，统一裁切为居中约 88% 画幅；`CupStage` 展示两枚筊杯及 1800ms 多阶段随机投掷动画，纯数学/时间轴在 `core/toss/TossChoreography.kt`（`TossTimeline`、`TossCupProfile`、`TossCupPose`、`DustParticle`），Compose 层只负责按进度渲染残影、翻转与 Canvas 冲击环/金尘/柔光；舞台行高 236dp、杯宽约 0.74 行宽，给抛物线和回弹留出空间。
 - 落台音效：`CupSoundPlayer` 加载 `R.raw.cup_clack`，投掷开始后 1188ms（`TOSS_LANDING_MS`，首次落台时刻）播放 clack；`HomeScreen` 通过 `DisposableEffect` 在离开时释放。
 - 品牌图标：新版应用 Logo 为深朱砂漆底 + 金环回纹 + 一木一漆两枚筊杯环抱的圆形徽章（内置 `seedream_5.5` 生成），经缩放居中、漆底延展与羽化融合处理为 1024×1024 自适应图标前景 `drawable-nodpi/ic_launcher_foreground.png`（徽章外环落在 108dp 安全区内）；`ic_launcher.xml` / `ic_launcher_round.xml` 背景色 `#2A0908`，单色主题图标使用自绘矢量 `drawable/ic_launcher_monochrome.xml`；应用内顶栏与关于页头部使用同一徽章裁成的 512×512 `drawable-nodpi/brand_logo.png`（`BrandLogo` 组件，圆角 13/21dp + 金边阴影）。
 - 悬浮底栏：`JbBottomBar` 为圆角胶囊悬浮栏（`navigationBarsPadding()` + 外边距 + 阴影 + 渐变描边），内部由 `animateDpAsState(spring)` 驱动朱砂渐变滑块跟随选中项，图标带弹性缩放；标签单行不换行。
@@ -399,20 +399,20 @@ Manifest 中仅声明：
 
 最终一次执行 `tools/verify_artifacts.sh` exit 0：
 
-- `build/release-assets/JiaoBei-1.0.0.apk`：4,740,554 字节
-- `build/release-assets/JiaoBei-1.0.0.aab`：5,896,139 字节
+- `build/release-assets/JiaoBei-1.0.0.apk`：4,711,334 字节
+- `build/release-assets/JiaoBei-1.0.0.aab`：5,866,775 字节
 - `SHA256SUMS.txt`：
 
 ```
-e747e4a2cdc89c02a0ae5f41712d6d677f200ed2a95b1deffcc68cd2739bb677  JiaoBei-1.0.0.apk
-c66e5735a1f15d368a25fb2c74d7b59440ce988123d692731922515329ebce14  JiaoBei-1.0.0.aab
+2461a1f4d1f53283a10a465d431ce11e17a2acf43a5dc725ec85ecb50e4b4bd8  JiaoBei-1.0.0.apk
+ed0fedb8a7ca4ea0aea3e877c20a86346d1199dd2f3d0d4af6b33a67fb36bfbe  JiaoBei-1.0.0.aab
 ```
 
 - ZIP 容器完整性：`unzip -tqq` APK/AAB 均通过；APK 含 `classes.dex`，AAB 含 `base/manifest/AndroidManifest.xml`。
 - 签名：`apksigner verify --min-sdk-version 24 --print-certs` → `Verifies`、v2 true、v3 true；测试证书 SHA-256 `7df080f62ae58847805d77b024f500280cd39b82deb303a9a6f3f79d74066a9f`。AAB `jarsigner -verify` → `jar verified.`。
 - Manifest（`aapt2 dump badging/xmltree`）：包名 `com.jiaobei.app`、versionCode 1、versionName 1.0.0、minSdk 28、targetSdk 37、label `筊杯`（`application-label:'筊杯'`）、launchable-activity `com.jiaobei.app.MainActivity`；权限仅 `INTERNET`、`REQUEST_INSTALL_PACKAGES`（及系统自动生成的 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`）；两个传感器 `uses-feature-not-required`；声明 `JiaoBeiApp`、`FileProvider`（`com.jiaobei.app.fileprovider` + `android.support.FILE_PROVIDER_PATHS`）；无危险权限。
 - 资源真实二进制解析（第 4 步）：用 `aapt2 dump resources` 从 APK 资源表定位 `drawable/cup_yang`、`drawable/cup_yin`、`drawable/brand_logo`、`drawable/ic_launcher_foreground`、`raw/cup_clack` 的实际文件（R8 资源优化后路径会变，本次为 `res/eI.png`、`res/t0.png`、`res/6_.png`、`res/Wn.png`、`res/_Q.wav`），同时从 AAB 的 `base/res/...` 取出同名文件；`aapt2 dump xmltree` 解析编译后的 `mipmap/ic_launcher`，确认包含 `adaptive-icon` 的 `background` / `foreground` / `monochrome` 三个节点。脚本用 Python 完整解析 PNG（校验 8 字节签名、逐块 CRC、`IDAT` zlib 解压并反滤波全部行，检查尺寸、颜色类型、透明/不透明像素与画面层次）与 WAV（`wave` 解析 RIFF/PCM 与全部采样）：
-  - `cup_yang.png`：512×512、8-bit RGBA、透明像素 167,340 / 262,144、不透明像素 92,179，SHA-256 `a14d453846e63c30d2d1d21406083159752d172fcb61ad6ddd64e605124e4356`
+  - `cup_yang.png`：512×512、8-bit RGBA、透明像素 168,935 / 262,144、不透明像素 90,347，SHA-256 `496fe18f5698ec928add9db0f4409f2fe11b449249021a81444efc4cba36f4c7`（阳面为平整实心木面，已替换早期误生成的碗状凹面版本）
   - `cup_yin.png`：512×512、8-bit RGBA、透明像素 171,066 / 262,144、不透明像素 88,232，SHA-256 `486ee7152133c0e3baec61b1895f6eff44a7578097e1f6ff5e6da9c122d495d6`
   - `brand_logo.png`：512×512、8-bit RGB（AAPT 去除冗余 alpha）、256 级色调，SHA-256 `ce2642b177d8c433889bb75e3d146d403df82e7d37269a315631bfe7d6d3be60`
   - `ic_launcher_foreground.png`：1024×1024、8-bit RGB、256 级色调，SHA-256 `3c6cee359497b025f8df6b8165afd33bf15d6034c5dc688b82ecbe945ce049a2`
@@ -461,6 +461,7 @@ c66e5735a1f15d368a25fb2c74d7b59440ce988123d692731922515329ebce14  JiaoBei-1.0.0.
 | 本轮 4：结果页显示所问何事 | `HomeScreen.kt`（`QuestionAskedBlock`，弹窗与正文结果卡共用，完整正文最多 6 行、不省略） | 编译/Lint；真机排版未验证 |
 | 本轮 5：更精美筊杯图 + 优化 App Logo | `cup_yang.png`、`cup_yin.png`、`brand_logo.png`、`ic_launcher_foreground.png`（内置 `seedream_5.5` 生成）、`ic_launcher_monochrome.xml`、`CupArt.kt`（`BrandLogo`）、`Navigation.kt`、`AboutScreen.kt` | `verify_artifacts.sh` 对 APK/AAB 内 4 张 PNG 与自适应图标 XML 真实校验；LowSeek 接口失败已标注；真机图标显示未验证 |
 | 本轮 6：右上角“上吉/中平/不利”双字印章显示不全 | `Paper.kt`（`sealGlyphScale`/`sealGlyphLineHeightScale`，双字 0.40 字号、0.48 行高、`maxLines = 1`、`softWrap = false`、`TextOverflow.Clip`） | `SealMarkGlyphTest`（2 条）；无真机复测 |
+| 修复 8：阳面（平面）被生成为碗状凹面 | `res/drawable-nodpi/cup_yang.png`（用 `seedream_5.5` 以阴面凸面图为参考翻转生成平整实心木面，512×512 RGBA 裁切居中，替换原凹面图） | `verify_artifacts.sh` 对 APK/AAB 内新 PNG 完整解码校验（512×512 RGBA、透明像素 168,935、不透明 90,347、SHA-256 `496fe18f…f4c7`）；真机显示未验证 |
 | 本轮 7：结果与简明解读全面覆盖所有场景 | `SceneReadingCatalog.kt`（9 场景 × 3 卦象 27 条解读 + 关键词归类）、`HomeScreen.kt`（弹窗与正文结果卡：归类标签、场景详解卡、可点选的 3×3 场景速览，点选任意格可查看该卦象 × 该场景的完整解读）、`HistoryScreen.kt`（展开详情场景卡）、`ShareTextFormatter.kt`（分享文本归类与场景解读） | `SceneReadingCatalogTest`（4 条）、`QuestionSceneClassifierTest`（4 条）、`ShareTextFormatterTest`（4 条）、编译/Lint；真机新排版未验证 |
 | 本轮 3：应用中文名称 | `strings.xml`（`app_name=筊杯`）、`Navigation.kt`、`AboutScreen.kt`、`ShareTextFormatter.kt` | `MainActivitySmokeTest` 的 `app_name`/`loadLabel` 断言、`ShareTextFormatterTest`、`verify_artifacts.sh` badging label 断言 |
 | 传感器不可用降级为手动投掷按钮 | `ShakeSensorStatus.Unavailable`、`HomeScreen.kt` 主/次按钮切换与提示 | `ShakeSensorMonitorTest` 缺传感器/注册失败；未真机断传感器验证 |
