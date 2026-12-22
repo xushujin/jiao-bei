@@ -1,0 +1,44 @@
+{
+  "url": "https://api.github.com/repos/hatim/JiaoBei/releases/123456",
+  "assets_url": "https://api.github.com/repos/hatim/JiaoBei/releases/123456/assets",
+  "upload_url": "https://uploads.github.com/repos/hatim/JiaoBei/releases/123456/assets{?name,label}",
+  "html_url": "https://github.com/hatim/JiaoBei/releases/tag/v1.2.0",
+  "id": 123456,
+  "author": {
+    "login": "github-actions[bot]",
+    "id": 41898282
+  },
+  "node_id": "RE_kwDOExample",
+  "tag_name": "v1.2.0",
+  "target_commitish": "main",
+  "name": "JiaoBei v1.2.0",
+  "draft": false,
+  "prerelease": false,
+  "created_at": "2026-12-20T08:00:00Z",
+  "published_at": "2026-12-20T08:01:00Z",
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/hatim/JiaoBei/releases/assets/1",
+      "id": 1,
+      "node_id": "RA_1",
+      "name": "JiaoBei-1.2.0.apk",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot"
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 100,
+      "download_count": 42,
+      "created_at": "2026-12-20T08:00:00Z",
+      "updated_at": "2026-12-20T08:00:05Z",
+      "browser_download_url": "https://github.com/hatim/JiaoBei/releases/download/v1.2.0/JiaoBei-1.2.0.apk",
+      "digest": "md5:abc"
+    }
+  ],
+  "tarball_url": "https://api.github.com/repos/hatim/JiaoBei/tarball/v1.2.0",
+  "zipball_url": "https://api.github.com/repos/hatim/JiaoBei/zipball/v1.2.0",
+  "body": "## 更新内容\n- 新增主题「青黛」细节\n- 修复摇动检测\n"
+}

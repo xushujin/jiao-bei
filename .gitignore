@@ -1,0 +1,25 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+!/gradle/wrapper/gradle-wrapper.jar
+
+# Signing material must never be committed
+/keystore.properties
+/keystore/
+*.jks
+*.keystore
+# Local build outputs / tool scratch
+app/build/
+.kotlin/
+.tmp-tool-results/
