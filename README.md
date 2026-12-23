@@ -5,7 +5,7 @@
 一款原生 Android 应用，用**二枚筊杯**的传统民俗问卜方式，把心里的问题落成一个可以保存、分享的“卦录”。技术栈为 **Kotlin + Jetpack Compose**，单 Activity、自绘拟态民俗风界面；不使用第三方 UI 库、DI 框架、网络库或 ORM。
 
 - 包名：`com.jiaobei.app`（debug 构建自动加 `.debug` 后缀）
-- 当前版本：`1.0.0`（`versionCode = 1`）
+- 当前版本：`1.0.1`（`versionCode = 2`）
 - 最低系统：Android 9（API 28）；`targetSdk = 37`
 - 语言：简体中文
 
@@ -243,11 +243,11 @@ on:
 4. 提交版本号变更，打与版本号完全一致的 tag 并推送：
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
-tag 必须是 `v${APP_VERSION_NAME}`（例如 `v1.0.0`），否则 workflow 的 “Validate tag against gradle.properties” 步骤报错退出。
+tag 必须是 `v${APP_VERSION_NAME}`（例如 `v1.0.1`），否则 workflow 的 “Validate tag against gradle.properties” 步骤报错退出。
 
 ### 5.2 工作流做了什么
 
@@ -386,7 +386,7 @@ Manifest 中仅声明：
 
 | 检查 | 命令/条件 | 结果 |
 | --- | --- | --- |
-| Debug 编译 | `:app:assembleDebug --warning-mode=fail`，`allWarningsAsErrors=true` | 成功，无警告；产物 `app/build/outputs/apk/debug/app-debug.apk`（39,406,240 字节） |
+| Debug 编译 | `:app:assembleDebug --warning-mode=fail`，`allWarningsAsErrors=true` | 成功，无警告；产物 `app/build/outputs/apk/debug/app-debug.apk`（38,568,619 字节） |
 | Release 编译 | `:app:assembleRelease :app:bundleRelease --warning-mode=fail`，`allWarningsAsErrors=true` | 成功，无警告；R8 + shrinkResources 开启 |
 | Lint | `:app:lintDebug --warning-mode=fail`，`lint.warningsAsErrors=true` | 成功；`lint-results-debug.txt` 输出 `No issues found.`，XML **0 findings** |
 | 本地 `keystore.properties` 通道 | 最终产物构建 | 成功（本轮改动后的最终 APK/AAB 即由此通道构建） |
@@ -399,18 +399,18 @@ Manifest 中仅声明：
 
 最终一次执行 `tools/verify_artifacts.sh` exit 0：
 
-- `build/release-assets/JiaoBei-1.0.0.apk`：4,711,334 字节
-- `build/release-assets/JiaoBei-1.0.0.aab`：5,867,191 字节
+- `build/release-assets/JiaoBei-1.0.1.apk`：4,711,334 字节
+- `build/release-assets/JiaoBei-1.0.1.aab`：5,867,175 字节
 - `SHA256SUMS.txt`：
 
 ```
-592a7b2a118734b1610c43c1f3c1b8cf93ce2b286e813750443fbedc2abd7230  JiaoBei-1.0.0.apk
-db65b0bcbd2a47332b21ff73130d3413fb45e0206a135c9b1c4b68e639eccfac  JiaoBei-1.0.0.aab
+b662021e70c487005c1c260b7730b7b68606bfa477763115bcf5aba49419eae9  JiaoBei-1.0.1.apk
+f140df612c60eb1316b746d5f771b35ac9728ebf5cb79201bb4507a1b88e74bd  JiaoBei-1.0.1.aab
 ```
 
 - ZIP 容器完整性：`unzip -tqq` APK/AAB 均通过；APK 含 `classes.dex`，AAB 含 `base/manifest/AndroidManifest.xml`。
 - 签名：`apksigner verify --min-sdk-version 24 --print-certs` → `Verifies`、v2 true、v3 true；测试证书 SHA-256 `7df080f62ae58847805d77b024f500280cd39b82deb303a9a6f3f79d74066a9f`。AAB `jarsigner -verify` → `jar verified.`。
-- Manifest（`aapt2 dump badging/xmltree`）：包名 `com.jiaobei.app`、versionCode 1、versionName 1.0.0、minSdk 28、targetSdk 37、label `筊杯`（`application-label:'筊杯'`）、launchable-activity `com.jiaobei.app.MainActivity`；权限仅 `INTERNET`、`REQUEST_INSTALL_PACKAGES`（及系统自动生成的 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`）；两个传感器 `uses-feature-not-required`；声明 `JiaoBeiApp`、`FileProvider`（`com.jiaobei.app.fileprovider` + `android.support.FILE_PROVIDER_PATHS`）；无危险权限。
+- Manifest（`aapt2 dump badging/xmltree`）：包名 `com.jiaobei.app`、versionCode 2、versionName 1.0.1、minSdk 28、targetSdk 37、label `筊杯`（`application-label:'筊杯'`）、launchable-activity `com.jiaobei.app.MainActivity`；权限仅 `INTERNET`、`REQUEST_INSTALL_PACKAGES`（及系统自动生成的 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`）；两个传感器 `uses-feature-not-required`；声明 `JiaoBeiApp`、`FileProvider`（`com.jiaobei.app.fileprovider` + `android.support.FILE_PROVIDER_PATHS`）；无危险权限。
 - 资源真实二进制解析（第 4 步）：用 `aapt2 dump resources` 从 APK 资源表定位 `drawable/cup_yang`、`drawable/cup_yin`、`drawable/brand_logo`、`drawable/ic_launcher_foreground`、`raw/cup_clack` 的实际文件（R8 资源优化后路径会变，本次为 `res/eI.png`、`res/t0.png`、`res/6_.png`、`res/Wn.png`、`res/_Q.wav`），同时从 AAB 的 `base/res/...` 取出同名文件；`aapt2 dump xmltree` 解析编译后的 `mipmap/ic_launcher`，确认包含 `adaptive-icon` 的 `background` / `foreground` / `monochrome` 三个节点。脚本用 Python 完整解析 PNG（校验 8 字节签名、逐块 CRC、`IDAT` zlib 解压并反滤波全部行，检查尺寸、颜色类型、透明/不透明像素与画面层次）与 WAV（`wave` 解析 RIFF/PCM 与全部采样）：
   - `cup_yang.png`：512×512、8-bit RGBA、透明像素 168,935 / 262,144、不透明像素 90,347，SHA-256 `496fe18f5698ec928add9db0f4409f2fe11b449249021a81444efc4cba36f4c7`（阳面为平整实心木面，已替换早期误生成的碗状凹面版本）
   - `cup_yin.png`：512×512、8-bit RGBA、透明像素 171,066 / 262,144、不透明像素 88,232，SHA-256 `486ee7152133c0e3baec61b1895f6eff44a7578097e1f6ff5e6da9c122d495d6`
