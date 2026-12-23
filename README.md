@@ -15,13 +15,13 @@
 
 | 模块 | 实现 |
 | --- | --- |
-| 问卜 | 输入问题（最多 60 字，自动去换行），摇动手机或点按钮投掷**二枚**筊杯；二枚为有序二元组，共 4 种结果，按传统习俗归并为 3 种卦象（圣杯 / 笑杯 / 阴杯） |
+| 问卜 | 输入问题（最多 60 字，自动去换行），**上下摇动**手机或点按钮投掷**二枚**筊杯（左右晃动不触发）；二枚为有序二元组，共 4 种结果，按传统习俗归并为 3 种卦象（圣杯 / 笑杯 / 阴杯） |
 | 筊杯与卦象 | 每枚筊杯为 `YANG`（阳面·平面朝上）/ `YIN`（阴面·凸面朝上）；一平一凸 = 圣杯，两平 = 笑杯，两凸 = 阴杯；见下表 |
 | 结果解读 | 每个卦象含卦名、吉凶（`Fortune`：上吉 / 中平 / 不利，双字吉凶印章 `SealMark` 单行显示、双字缩放 0.40 不再被裁切）、签语、简明解读（卦意）与行止建议；另设**所问场景**维度：`QuestionScene` 9 类（事业 / 感情 / 财运 / 学业 / 出行 / 健康 / 人际 / 抉择 / 综合）× 3 卦象 = 27 条独立场景短评 `SceneGuidance`（4 字结论 + 20–60 字解读），`SceneReadingCatalog` 提供全量读取，`QuestionSceneClassifier` 按问题关键词加权自动归类（具体主题优先于“该不该/要不要”等抉择词，未命中回退综合），结果页同时给出**匹配场景详解**与**可点选的 3×3 场景速览**（格内显示“场景名 + 4 字结论”，当前选中项朱砂高亮；点选任意格即可切换下方“场景详解”卡查看该场景完整解读，27 条场景解读全部可达）；真实筊杯图片由内置文生图模型 `seedream_5.5` 生成并做透明通道校验/统一裁切（`drawable-nodpi/cup_yang.png`、`cup_yin.png`，512×512 RGBA；用户本轮指定的 LowSeek 接口调用失败，见 9.4），配 1800ms 多阶段随机投掷编排（蓄势聚拢后仰 → 弹射翻飞：两枚不同高度抛物线/横向弧线、端对端翻面切换阴阳贴图、Z 轴 360°/720° 旋转、透视倾斜、放大，带 2 层残影拖尾 → 落台压扁 + 冲击环与金尘粒子 → 回弹/二次微弹 → 阻尼摆动定筊）；每次投掷由 `tossToken` 生成不同随机参数（落点、倾角、旋转、飞行高度、弹跳幅度），舞台顶栏与杯下实时显示“起势 / 翻飞 / 落台 / 回弹 / 定筊”相位 |
 | 结果弹出 | 每次投掷落定（`state.revealed` 且 `tossToken` 递增）后，`HomeScreen` 自动弹出 `ResultDialog` 结果弹窗，展示真实筊杯图、卦象、双字吉凶印章、签语、简明解读、场景详解卡（默认匹配问题自动归类的场景，可点选 3×3 场景速览任意格切换查看全部 9 类场景解读）、3×3 可点选场景速览与“再问一卦 / 分享此卦 / 收起”；**“所问何事”独立成块**（标签行右侧显示“所问归类 · 事业”等，正文完整问题最多 6 行、不省略），位于卦名下方、筊杯卡上方，正文结果卡同一位置也保留该块；弹窗为**紧凑一屏版**：`BoxWithConstraints` + `WindowInsets.safeDrawing` 按可用宽高自适应（两栏筊杯卡 46–58dp 杯图、compact/tight 两档字号与间距、卦意最多 4 行、场景详解最多 3 行、场景速览每格一行场景名 + 一行 4 字结论，所问不截断），按 Compose 尺寸估算内容约 650–690dp，1080×2344 竖屏安全区可用高度约 760dp 可一屏完整显示；可用高度不足约 650dp 的小屏/横屏/超大字体保留 `verticalScroll` 兜底（真机新排版未实测）；关闭后正文结果卡仍保留（含 `AdviceBlock` 行止建议、可点选切换的场景速览与含“行止总纲”的场景详解卡） |
 | 投掷音效 | `CupSoundPlayer` 用系统框架 `MediaPlayer` 播放 `res/raw/cup_clack.wav`（木筊落台 clack，单声道 22050Hz 16-bit，约 0.87s）；新投掷动画 1188ms（`TossTimeline.LANDING_MS`，1800ms 时间轴的 66%）首次落台时刻触发音效并伴随触感反馈，1880ms 揭示结果并弹出弹窗，不重播历史投掷 |
-| 摇动检测 | `ShakeDetector` 纯 Kotlin：低通滤波分离重力；**加速度计主驱动**，单次明显甩动（线性加速度 ≥ 8.5 m/s²）即触发，不需要双峰值；**陀螺仪可选辅助**（线性 ≥ 4.5 且角速度 ≥ 3.0 rad/s 也可触发）；释放迟滞 3.2 m/s²、1.2s 冷却、采样间隔超过 250ms 时重设重力基准并等待释放后再武装。`ShakeSensorMonitor` 强制注册加速度计、陀螺仪尽力注册，只用加速度事件时间戳喂检测器 |
-| 传感器降级 | 无加速度计、加速度计 `registerListener` 返回 `false` 或摇动开关关闭时，自动改用主按钮手动投掷，并在界面说明原因；没有陀螺仪也能正常摇动触发；不会崩溃 |
+| 摇动检测 | `ShakeDetector` 纯 Kotlin：**只认上下（竖直）晃动**。低通重力基准仅在总加速度接近标准重力（±1.5 m/s²）时更新，摇动瞬间冻结基准，避免水平晃动污染方向；把线性加速度投影到重力方向，要求竖直分量 ≥ 8.5 m/s² 且 ≥ 水平分量 × 1.5 才触发；**左右/水平晃动（含持续左右甩动）垂直分量为 0，不触发**；**陀螺仪可选辅助**（竖直分量 ≥ 4.5 且角速度 ≥ 3.0 rad/s 可降低阈值，但仍必须竖直方向占优，不能绕过方向门限）；释放迟滞 3.2 m/s²、1.2s 冷却、采样间隔超过 250ms 时重设重力基准并等待释放后再武装。`ShakeSensorMonitor` 强制注册加速度计、陀螺仪尽力注册，只用加速度事件时间戳喂检测器 |
+| 传感器降级 | 无加速度计、加速度计 `registerListener` 返回 `false` 或摇动开关关闭时，自动改用主按钮手动投掷，并在界面说明原因；没有陀螺仪也能正常上下摇动触发；左右晃动不触发；不会崩溃 |
 | 历史记录 | SQLite 本地存储（schema v3）；列表、展开详情（卦意、行止建议，并追加“所问场景 · 类别 + 4 字结论 + 场景解读”卡）、收藏筛选、单条分享、单条删除、清空（均带确认弹窗） |
 | 分享 | `ShareTextFormatter` 纯 Kotlin 拼装文本（卦名、所问、二筊、签语、解读、建议、所问归类与场景解读、吉凶落款、免责声明），经 `ACTION_SEND` + `createChooser` 分享 |
 | 设置 | 四套配色主题：朱砂笺 Cinnabar、青黛卷 Indigo、玄漆描金 Lacquer（深色）、檀木简 Sandalwood；摇动投掷开关；触感反馈开关；全部写入 DataStore Preferences 单一设置源，主题全局生效（含状态栏/导航栏图标明暗） |
@@ -77,7 +77,7 @@ app/src/main/java/com/jiaobei/app/
     ├── screens/               # HomeScreen、HistoryScreen、SettingsScreen、AboutScreen
     └── util/                  # ContextExt.kt（findActivity、ShareHelper）、CupSoundPlayer.kt
 app/src/main/res/              # drawable-nodpi/cup_yang.png、cup_yin.png、brand_logo.png、ic_launcher_foreground.png；drawable/ic_launcher_monochrome.xml；raw/cup_clack.wav
-app/src/test/                  # 20 个测试类，97 条单测；fixtures/ 为 GitHub Release JSON 样例
+app/src/test/                  # 20 个测试类，103 条单测；fixtures/ 为 GitHub Release JSON 样例
 .github/workflows/release.yml  # 仅 tag 触发的构建与发布
 tools/verify_artifacts.sh      # 对真实 APK/AAB 做完整性、签名、Manifest、自适应图标 XML、PNG/WAV 真实解析、校验和验证
 gradle/libs.versions.toml      # 版本目录
@@ -132,7 +132,7 @@ SDK 需安装 `platforms;android-37.2`、`build-tools;37.0.0`、`platform-tools`
 # 本地构建时指定更新仓库（默认值在 gradle.properties，可被 -P 覆盖）
 ./gradlew :app:assembleRelease :app:bundleRelease -Pjiaobei.updateRepo=<owner>/<repo> --no-daemon
 
-# 3) 单元测试（97 条）
+# 3) 单元测试（103 条）
 ./gradlew :app:testDebugUnitTest --console=plain --warning-mode=fail --no-daemon
 
 # 4) Lint
@@ -355,14 +355,14 @@ Manifest 中仅声明：
 ### 9.1 单元测试
 
 命令：`./gradlew :app:testDebugUnitTest --console=plain --warning-mode=fail --no-daemon` → **BUILD SUCCESSFUL**。
-解析 `app/build/test-results/testDebugUnitTest/TEST-*.xml`：**20 个测试类，97 条测试，0 failure，0 error，0 skipped**。
+解析 `app/build/test-results/testDebugUnitTest/TEST-*.xml`：**20 个测试类，103 条测试，0 failure，0 error，0 skipped**。
 
 | 测试类 | 条数 | 覆盖 |
 | --- | ---: | --- |
 | `core.divination.ResultInterpreterTest` | 9 | 4 种有序二筊结果 → 3 卦象、计数、卦名/吉凶/解读、参数校验 |
 | `core.divination.TossEngineTest` | 3 | 确定性两枚投掷、SecureRandom 3 种卦象/筊面均衡、全部有序对 |
-| `core.sensor.ShakeDetectorTest` | 10 | 单次明显甩动触发、无陀螺仪可触发、陀螺仪辅助、仅旋转不触发、连续摇只触发一次、冷却/释放/长间隔/重置 |
-| `sensor.ShakeSensorMonitorTest` | 4 | Robolectric 真实 `SensorManager`/`SensorEvent`：缺加速度计降级、仅加速度计可摇动触发、陀螺仪可选辅助、注册失败降级 |
+| `core.sensor.ShakeDetectorTest` | 15 | 单次竖直甩动触发、左右单次/持续水平晃动不触发、水平+强陀螺不触发、竖直陀螺辅助、仅旋转不触发、连续竖直摇只触发一次、冷却/释放/长间隔/重置、倾斜手机沿重力触发且垂直方向不触发、平放手机 Z 轴上下触发且 X 轴左右不触发 |
+| `sensor.ShakeSensorMonitorTest` | 5 | Robolectric 真实 `SensorManager`/`SensorEvent`：缺加速度计降级、仅加速度计竖直摇动触发、陀螺仪可选辅助、左右水平晃动即使带陀螺仪也不触发、注册失败降级 |
 | `core.toss.TossChoreographyTest` | 7 | 1800ms 时间轴与 1188ms 落台点一致、profile 确定性与每次投掷差异、起止静止竖直、蓄势聚拢后仰、飞行抬升与翻面、落地压扁/回弹/定筊朝前、金尘粒子确定性与阶段覆盖 |
 | `ui.components.ButtonTextFitTest` | 2 | 按钮文字自适应字号：每次缩小 0.5sp、到可读下限不再缩小 |
 | `ui.components.SealMarkGlyphTest` | 2 | 双字吉凶印章字号缩放：上吉/中平/不利按 0.40 缩放、单行两个字形宽度不超过容器 0.85，避免第二字被裁切 |
@@ -386,7 +386,7 @@ Manifest 中仅声明：
 
 | 检查 | 命令/条件 | 结果 |
 | --- | --- | --- |
-| Debug 编译 | `:app:assembleDebug --warning-mode=fail`，`allWarningsAsErrors=true` | 成功，无警告；产物 `app/build/outputs/apk/debug/app-debug.apk`（39,406,184 字节） |
+| Debug 编译 | `:app:assembleDebug --warning-mode=fail`，`allWarningsAsErrors=true` | 成功，无警告；产物 `app/build/outputs/apk/debug/app-debug.apk`（39,406,240 字节） |
 | Release 编译 | `:app:assembleRelease :app:bundleRelease --warning-mode=fail`，`allWarningsAsErrors=true` | 成功，无警告；R8 + shrinkResources 开启 |
 | Lint | `:app:lintDebug --warning-mode=fail`，`lint.warningsAsErrors=true` | 成功；`lint-results-debug.txt` 输出 `No issues found.`，XML **0 findings** |
 | 本地 `keystore.properties` 通道 | 最终产物构建 | 成功（本轮改动后的最终 APK/AAB 即由此通道构建） |
@@ -400,12 +400,12 @@ Manifest 中仅声明：
 最终一次执行 `tools/verify_artifacts.sh` exit 0：
 
 - `build/release-assets/JiaoBei-1.0.0.apk`：4,711,334 字节
-- `build/release-assets/JiaoBei-1.0.0.aab`：5,866,775 字节
+- `build/release-assets/JiaoBei-1.0.0.aab`：5,867,191 字节
 - `SHA256SUMS.txt`：
 
 ```
-2461a1f4d1f53283a10a465d431ce11e17a2acf43a5dc725ec85ecb50e4b4bd8  JiaoBei-1.0.0.apk
-ed0fedb8a7ca4ea0aea3e877c20a86346d1199dd2f3d0d4af6b33a67fb36bfbe  JiaoBei-1.0.0.aab
+592a7b2a118734b1610c43c1f3c1b8cf93ce2b286e813750443fbedc2abd7230  JiaoBei-1.0.0.apk
+db65b0bcbd2a47332b21ff73130d3413fb45e0206a135c9b1c4b68e639eccfac  JiaoBei-1.0.0.aab
 ```
 
 - ZIP 容器完整性：`unzip -tqq` APK/AAB 均通过；APK 含 `classes.dex`，AAB 含 `base/manifest/AndroidManifest.xml`。
@@ -424,7 +424,7 @@ ed0fedb8a7ca4ea0aea3e877c20a86346d1199dd2f3d0d4af6b33a67fb36bfbe  JiaoBei-1.0.0.
 
 没有真机或模拟器，且没有可用 GitHub 仓库凭据，因此下列事项**未做端到端验证**，不能视为已通过：
 
-1. **真实设备传感器与摇动手感**：`ShakeDetector` 纯 Kotlin 单测与 `ShakeSensorMonitor` Robolectric 真实 `SensorManager`/`SensorEvent` 测试已覆盖“单次甩动触发、无陀螺仪可触发、陀螺仪辅助、降级”等逻辑，但真机上的甩动阈值灵敏度/误触、不同厂商设备差异、拿在手里换握姿的表现**未在真机摇晃验证**。
+1. **真实设备传感器与摇动手感**：`ShakeDetector` 纯 Kotlin 单测与 `ShakeSensorMonitor` Robolectric 真实 `SensorManager`/`SensorEvent` 测试已覆盖“竖直甩动触发、左右水平晃动不触发（含持续左右与陀螺仪场景）、无陀螺仪可触发、倾斜/平放姿态、降级”等逻辑，但真机上的上下晃动阈值灵敏度、左右误触、不同厂商加速度计噪声与握姿差异**未在真机摇晃验证**。
 2. **系统安装器流程**：`REQUEST_INSTALL_PACKAGES` 授权跳转、`FileProvider` 调起 `PackageInstaller`、覆盖安装同一签名高版本，未在真机/模拟器实际点通。
 3. **真实 GitHub 在线更新**：本机访问 GitHub API 匿名返回 403 rate limit，未能抓到真实 `/releases/latest` 响应；`GitHubReleaseClient/Parser` 的测试使用 `app/src/test/resources/fixtures/` 中按 GitHub REST 结构手写的 JSON。真实仓库上的检查更新、下载、SHA256SUMS 匹配、进度 UI、通知/安装链路未实测。
 4. **GitHub Actions 实际运行**：`.github/workflows/release.yml` 已通过 YAML 解析校验，但在本地未实际在 GitHub Actions 上执行（无仓库、`gh` 未登录）；其中 `android-37.2` 平台用本地已安装的同名 SDK 包确认存在，`sdkmanager` 在托管 runner 上的下载速度/许可以及 action 版本（`checkout@v7`、`setup-java@v6`、`setup-gradle@v6`、`upload-artifact@v7`）需首次推送 tag 后在 Actions 页面确认。
@@ -449,7 +449,8 @@ ed0fedb8a7ca4ea0aea3e877c20a86346d1199dd2f3d0d4af6b33a67fb36bfbe  JiaoBei-1.0.0.
 | Kotlin + Jetpack Compose 原生应用、跨平台框架约束 | `app/build.gradle.kts`、`gradle/libs.versions.toml`、`MainActivity.kt` | `assembleDebug/Release`、`MainActivitySmokeTest` |
 | 不引第三方 UI 库 / DI 框架；核心能力自实现 | 仅 AndroidX/Compose 官方库；`AppContainer.kt` 手写容器；`ShakeDetector`、`GitHubReleaseClient`、`UpdateDownloader`、`Sha256`、`HistoryDatabase` 均自实现 | 依赖表见 `libs.versions.toml`；全部核心单测 |
 | 输入问题后投掷二枚筊杯、展示阴/阳/圣杯与简明解读 | `HomeScreen.kt`、`CupArt.kt`、`core/divination/*` | `ResultInterpreterTest`、`TossEngineTest`、`MainViewModelTest` |
-| 修复 1：摇动可完成投掷（单次明显甩动、加速度主驱动、陀螺仪可选） | `ShakeDetector.kt`、`ShakeSensorMonitor.kt`、`HomeScreen.kt` | `ShakeDetectorTest`（10 条）、`ShakeSensorMonitorTest`（4 条 Robolectric 传感器事件）；真机手感未验证 |
+| 修复 1：摇动可完成投掷（单次明显甩动、加速度主驱动、陀螺仪可选） | `ShakeDetector.kt`、`ShakeSensorMonitor.kt`、`HomeScreen.kt` | `ShakeDetectorTest`、`ShakeSensorMonitorTest`（Robolectric 传感器事件）；真机手感未验证 |
+| 修复 9：摇动方向控制（必须上下晃动，左右晃动不触发） | `ShakeDetector.kt`（重力方向投影 + 冻结基准 + 竖直占优 1.5 倍门限，陀螺仪辅助也受方向门限约束）、`ShakeSensorMonitor.kt`、`SettingsScreen.kt`、`AboutScreen.kt`、`HomeScreen.kt`（界面文案改为上下摇动） | `ShakeDetectorTest`（15 条，含左右/持续水平/倾斜/平放姿态）、`ShakeSensorMonitorTest`（5 条 Robolectric）；真机方向手感未验证 |
 | 修复 2：真实落台投掷音效 | `ui/util/CupSoundPlayer.kt`、`res/raw/cup_clack.wav`、`HomeScreen.kt`（`TossTimeline.LANDING_MS` = 1188ms 落台触发） | `verify_artifacts.sh` 真实 WAV 解析非静音；真机听感未验证 |
 | 修复 3：按传统习俗改为二筊（3 种卦象） | `DivinationModels.kt`、`ResultInterpreter.kt`、`TossEngine.kt`、`ShareTextFormatter.kt`、`HistorySchema.kt` v2→v3 | `ResultInterpreterTest`、`TossEngineTest`、`ShareTextFormatterTest`、`HistoryDatabaseMigrationTest` |
 | 修复 4：投掷结果主动弹出 | `HomeScreen.kt`（`ResultDialog` + `revealed/tossToken` 触发） | 编译/Lint/`MainViewModelTest` 揭示状态；弹窗 UI 交互未仪器测试 |
@@ -473,7 +474,7 @@ ed0fedb8a7ca4ea0aea3e877c20a86346d1199dd2f3d0d4af6b33a67fb36bfbe  JiaoBei-1.0.0.
 | 仅推送 tag 触发 CI 构建 + 自动发布 Release | `.github/workflows/release.yml` | YAML 解析通过；GitHub 上未实际运行 |
 | 应用内更新：GitHub 源、下载进度、校验、安装 | `core/update/*`、`update/*`、`AboutScreen.kt` | `GitHubReleaseParserTest`、`GitHubReleaseClientTest`、`UpdateDownloaderTest`、`Sha256Test`、`FormattersTest`；在线/安装器未真机验证 |
 | 编译零警告 | `allWarningsAsErrors=true`、`lint.warningsAsErrors=true`、Compose 1.13 `BasicTextField` 新 API、`Modifier.offset {}`、`toUri()`、monochrome 图标 | Debug/Release/Lint 实际执行均为 0 警告 |
-| 核心逻辑单测 | 20 个测试类 | 97 条全过 |
+| 核心逻辑单测 | 20 个测试类 | 103 条全过 |
 | 二进制/格式类解析用真实文件验证 | `tools/verify_artifacts.sh` 对真实 APK/AAB 调用 unzip/apksigner/jarsigner/aapt2/sha256sum，并用 Python 完整解析包内 PNG/WAV；`HistoryDatabaseMigrationTest` 用真实 SQLite 文件；`ShakeSensorMonitorTest` 用 Robolectric 真实 `SensorEvent` | 见 9.3；GitHub API 仅手写 fixture，未在线验证已如实标注 |
 | README 覆盖构建、签名、发版全流程 + 仓库参数表 | 本文件 | — |
 

@@ -108,7 +108,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             JbSettingRow(
                 title = "摇动投掷",
-                subtitle = "用加速度计识别摇动（陀螺仪辅助）；缺失或关闭时使用手动按钮",
+                subtitle = "只识别上下晃动，左右晃动不触发（陀螺仪辅助）；缺失或关闭时用按钮",
                 checked = settings.shakeEnabled,
                 onCheckedChange = onShakeEnabledChange,
             )
@@ -121,7 +121,7 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "传感器不需要运行时权限；应用不读取、不上传传感器数据，摇动检测只在内存中完成。",
+                text = "传感器不需要运行时权限；应用不读取、不上传传感器数据，方向与摇动判定只在内存中完成。",
                 style = MaterialTheme.typography.bodySmall,
                 color = p.inkMuted,
             )

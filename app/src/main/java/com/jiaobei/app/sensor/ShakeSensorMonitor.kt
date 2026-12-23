@@ -15,6 +15,7 @@ sealed interface ShakeSensorStatus {
 /**
  * Wraps Android's SensorManager and feeds accelerometer samples (with optional gyroscope
  * assist) into [ShakeDetector]. The accelerometer is required; the gyroscope is best-effort.
+ * Only vertical (up/down) shakes trigger a toss; sideways shakes are ignored by the detector.
  * Sensors need no runtime permission; without an accelerometer the caller falls back to the
  * manual toss button.
  */

@@ -167,7 +167,7 @@ fun HomeScreen(
         !settings.shakeEnabled && status is ShakeSensorStatus.Unavailable -> "${status.reason}；摇动已关闭，请手动投掷"
         !settings.shakeEnabled -> "摇动感应已关闭，请使用下方按钮手动投掷"
         status is ShakeSensorStatus.Unavailable -> "${status.reason}，已降级为手动投掷"
-        else -> "写好问题后轻摇手机，加速度计会识别摇动并投掷二筊"
+        else -> "写好问题后上下摇动手机；左右晃动不会触发投掷"
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -310,7 +310,7 @@ private fun HeroIntro() {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "静心片刻，写下所问；默念于心，再轻摇手机落二筊。",
+            text = "静心片刻，写下所问；默念于心，再上下摇动手机落二筊。",
             style = MaterialTheme.typography.bodyMedium,
             color = p.inkMuted,
         )

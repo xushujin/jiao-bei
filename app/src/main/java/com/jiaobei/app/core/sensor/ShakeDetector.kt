@@ -1,15 +1,24 @@
 package com.jiaobei.app.core.sensor
 
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 data class ShakeConfig(
-    /** Low-pass factor used to separate gravity from linear acceleration. */
+    /** Low-pass factor used to separate gravity from linear acceleration while near rest. */
     val gravityAlpha: Float = 0.80f,
-    /** A single linear-acceleration peak (m/s^2) at or above this triggers a toss. */
+    /**
+     * Only refresh the gravity direction when total acceleration is within this tolerance
+     * (m/s^2) of standard gravity. Strong flicks freeze the reference so a sideways flick
+     * cannot rotate the estimate and masquerade as vertical acceleration.
+     */
+    val gravityUpdateTolerance: Float = 1.5f,
+    /** A single vertical (up/down) linear-acceleration peak (m/s^2) at or above this triggers a toss. */
     val triggerLinear: Float = 8.5f,
-    /** A gentler acceleration still triggers when the phone is clearly rotating. */
+    /** A gentler vertical acceleration still triggers when the phone is clearly rotating. */
     val gyroAssistLinear: Float = 4.5f,
     val gyroAssistVelocity: Float = 3.0f,
+    /** Vertical (along gravity) acceleration must exceed horizontal acceleration by this ratio. */
+    val verticalDominanceRatio: Float = 1.5f,
     /** Must fall back below this before another shake can fire. */
     val releaseLinear: Float = 3.2f,
     val cooldownNanos: Long = 1_200_000_000L,
@@ -17,12 +26,17 @@ data class ShakeConfig(
 )
 
 /**
- * Detects a deliberate phone shake from acceleration + optional gyroscope samples.
+ * Detects a deliberate vertical (up/down) phone shake from acceleration + optional gyroscope samples.
  *
- * A single firm flick is enough to trigger (no two-peak requirement), and the gyroscope is
- * an optional assist rather than a hard gate: phones without a gyroscope still work because
- * the accelerometer always drives detection. A release hysteresis and cooldown prevent one
- * gesture from firing repeatedly.
+ * Linear acceleration is projected onto the current gravity direction:
+ * - vertical shaking is parallel to gravity (up/down in the real world),
+ * - left/right or forward/back shaking is perpendicular to gravity and never triggers,
+ * - gyroscope assist can only lower the vertical acceleration threshold; it cannot bypass the
+ *   vertical-dominance gate.
+ *
+ * The gravity direction is only refreshed when the total acceleration magnitude is close to
+ * standard gravity, so the shake itself does not pollute the reference vector. A single firm
+ * vertical flick is enough to trigger; release hysteresis and cooldown prevent repeated fires.
  */
 class ShakeDetector(
     private val config: ShakeConfig = ShakeConfig(),
@@ -74,10 +88,13 @@ class ShakeDetector(
         }
         lastTimestampNanos = timestampNanos
 
-        val alpha = config.gravityAlpha
-        gravity[0] = alpha * gravity[0] + (1f - alpha) * accelX
-        gravity[1] = alpha * gravity[1] + (1f - alpha) * accelY
-        gravity[2] = alpha * gravity[2] + (1f - alpha) * accelZ
+        val totalMagnitude = sqrt(accelX * accelX + accelY * accelY + accelZ * accelZ)
+        if (abs(totalMagnitude - STANDARD_GRAVITY) <= config.gravityUpdateTolerance) {
+            val alpha = config.gravityAlpha
+            gravity[0] = alpha * gravity[0] + (1f - alpha) * accelX
+            gravity[1] = alpha * gravity[1] + (1f - alpha) * accelY
+            gravity[2] = alpha * gravity[2] + (1f - alpha) * accelZ
+        }
 
         if (cooldownUntilNanos != 0L) {
             if (timestampNanos < cooldownUntilNanos) return false
@@ -89,7 +106,8 @@ class ShakeDetector(
         val linearX = accelX - gravity[0]
         val linearY = accelY - gravity[1]
         val linearZ = accelZ - gravity[2]
-        val linearMagnitude = sqrt(linearX * linearX + linearY * linearY + linearZ * linearZ)
+        val linearMagnitudeSq = linearX * linearX + linearY * linearY + linearZ * linearZ
+        val linearMagnitude = sqrt(linearMagnitudeSq)
         val gyroMagnitude = sqrt(gyroX * gyroX + gyroY * gyroY + gyroZ * gyroZ)
 
         if (!armed) {
@@ -97,12 +115,34 @@ class ShakeDetector(
             return false
         }
 
-        val strongSwing = linearMagnitude >= config.triggerLinear ||
-            (linearMagnitude >= config.gyroAssistLinear && gyroMagnitude >= config.gyroAssistVelocity)
-        if (!strongSwing) return false
+        val gravityMagnitudeSq =
+            gravity[0] * gravity[0] + gravity[1] * gravity[1] + gravity[2] * gravity[2]
+        if (gravityMagnitudeSq < MIN_GRAVITY_SQ) return false
+        val gravityMagnitude = sqrt(gravityMagnitudeSq)
+
+        // Signed component of linear acceleration along gravity (positive = up or down).
+        val verticalSigned =
+            (linearX * gravity[0] + linearY * gravity[1] + linearZ * gravity[2]) / gravityMagnitude
+        val verticalMagnitude = abs(verticalSigned)
+        val horizontalMagnitudeSq =
+            (linearMagnitudeSq - verticalSigned * verticalSigned).coerceAtLeast(0f)
+        val horizontalMagnitude = sqrt(horizontalMagnitudeSq)
+
+        // Must be predominantly vertical: a pure sideways shake has vertical ≈ 0 and is rejected.
+        if (verticalMagnitude < horizontalMagnitude * config.verticalDominanceRatio) return false
+
+        val strongVerticalSwing = verticalMagnitude >= config.triggerLinear ||
+            (verticalMagnitude >= config.gyroAssistLinear &&
+                gyroMagnitude >= config.gyroAssistVelocity)
+        if (!strongVerticalSwing) return false
 
         armed = false
         cooldownUntilNanos = timestampNanos + config.cooldownNanos
         return true
+    }
+
+    private companion object {
+        const val STANDARD_GRAVITY = 9.80665f
+        const val MIN_GRAVITY_SQ = 1e-4f
     }
 }

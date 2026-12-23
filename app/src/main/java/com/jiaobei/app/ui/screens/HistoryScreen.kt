@@ -213,7 +213,7 @@ private fun HistoryEmptyState(
             text = if (favoritesOnly) {
                 "在卦录里点“收藏”，把想留住的卦象收在这里。"
             } else {
-                "回到问卜页，写下心中所问，轻摇手机或点按钮投掷二筊；每一次落筊都会自动记在这里。"
+                "回到问卜页，写下心中所问，上下摇动手机或点按钮投掷二筊；每一次落筊都会自动记在这里。"
             },
             style = MaterialTheme.typography.bodyMedium,
             color = p.inkMuted,

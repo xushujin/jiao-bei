@@ -86,17 +86,17 @@ class ShakeSensorMonitorTest {
 
         val base = 1_000_000_000L
         send(accel, floatArrayOf(0f, 9.81f, 0f), base)
-        send(accel, floatArrayOf(24f, 9.81f, 0f), base + 20_000_000L)
+        send(accel, floatArrayOf(0f, 33.81f, 0f), base + 20_000_000L)
         assertEquals(1, shakes)
 
         // Repeated samples during the cooldown do not fire again.
-        send(accel, floatArrayOf(24f, 9.81f, 0f), base + 40_000_000L)
+        send(accel, floatArrayOf(0f, 33.81f, 0f), base + 40_000_000L)
         assertEquals(1, shakes)
 
         monitor.stop()
         assertTrue(shadow.listeners.isEmpty())
         send(accel, floatArrayOf(0f, 9.81f, 0f), base + 200_000_000L)
-        send(accel, floatArrayOf(24f, 9.81f, 0f), base + 1_500_000_000L)
+        send(accel, floatArrayOf(0f, 33.81f, 0f), base + 1_500_000_000L)
         assertEquals(1, shakes)
     }
 
@@ -118,11 +118,32 @@ class ShakeSensorMonitorTest {
         val base = 2_000_000_000L
         send(accel, floatArrayOf(0f, 9.81f, 0f), base)
         send(gyro, floatArrayOf(0f, 0f, 3.5f), base + 10_000_000L)
-        send(accel, floatArrayOf(6f, 9.81f, 0f), base + 20_000_000L)
+        send(accel, floatArrayOf(0f, 14.61f, 0f), base + 20_000_000L)
         assertEquals(1, shakes)
 
         monitor.stop()
         assertEquals(0, shadow.listeners.size)
+    }
+
+    @Test
+    fun `horizontal left-right flick does not trigger even with gyroscope`() {
+        val accel = accelerometer()
+        val gyro = gyroscope()
+        shadow.addSensor(accel)
+        shadow.addSensor(gyro)
+        val monitor = ShakeSensorMonitor(context)
+
+        var shakes = 0
+        assertEquals(ShakeSensorStatus.Available, monitor.start { shakes += 1 })
+        val base = 3_000_000_000L
+        send(accel, floatArrayOf(0f, 9.81f, 0f), base)
+        send(gyro, floatArrayOf(0f, 0f, 5f), base + 10_000_000L)
+        send(accel, floatArrayOf(24f, 9.81f, 0f), base + 20_000_000L)
+        assertEquals(0, shakes)
+
+        send(accel, floatArrayOf(0f, 33.81f, 0f), base + 40_000_000L)
+        assertEquals(1, shakes)
+        monitor.stop()
     }
 
     @Test
