@@ -5,7 +5,7 @@
 一款原生 Android 应用，用**二枚筊杯**的传统民俗问卜方式，把心里的问题落成一个可以保存、分享的“卦录”。技术栈为 **Kotlin + Jetpack Compose**，单 Activity、自绘拟态民俗风界面；不使用第三方 UI 库、DI 框架、网络库或 ORM。
 
 - 包名：`com.jiaobei.app`（debug 构建自动加 `.debug` 后缀）
-- 当前版本：`1.1.0`（`versionCode = 3`）
+- 当前版本：`1.1.1`（`versionCode = 4`）
 - 最低系统：Android 9（API 28）；`targetSdk = 37`
 - 语言：简体中文
 
@@ -24,7 +24,7 @@
 | 传感器降级 | 无加速度计、加速度计 `registerListener` 返回 `false` 或摇动开关关闭时，自动改用主按钮手动投掷，并在界面说明原因；没有陀螺仪也能正常上下摇动触发；左右晃动不触发；不会崩溃 |
 | 历史记录 | SQLite 本地存储（schema v3）；列表、展开详情（卦意、行止建议，并追加“所问场景 · 类别 + 4 字结论 + 场景解读”卡）、收藏筛选、单条分享、单条删除、清空（均带确认弹窗）；展开后的记录卡新增“存图”，与展开界面一致并可保存到相册 |
 | 分享 | `ShareTextFormatter` 纯 Kotlin 拼装文本（卦名、所问、二筊、签语、解读、建议、所问归类与场景解读、吉凶落款、免责声明），经 `ACTION_SEND` + `createChooser` 分享 |
-| 结果存图 | 弹窗结果卡、正文结果卡、历史记录展开卡均可保存为 PNG：用 Compose `rememberGraphicsLayer()` + `Modifier.drawWithContent { layer.record { drawContent() }; drawLayer(layer) }` 捕获**真实渲染**的结果卡（不是另画一套 Canvas），保存期间切到 capture 模式隐藏按钮/收起/点选提示等交互控件，再用 Android Canvas 把捕获图合成到当前主题的纸面渐变背景上（含顶部柔光、纸纤维、角云、柔和阴影），保持与界面一致的主题配色、所选场景高亮、所问何事、真实筊杯图、卦象、简明解读、场景详解、3×3 场景速览与免责声明；输出 PNG 宽度上限 1440px（超宽等比缩放），文件名 `筊杯_<卦象>_yyyyMMdd_HHmmss.png`（重名追加 `_1`/`_2`，过滤非法字符、空标题回退“卦象”）；Android 10+ 通过 MediaStore 写入 `Pictures/JiaoBei`（`IS_PENDING` 占位，失败清理），Android 9 先申请 `WRITE_EXTERNAL_STORAGE` 后直接写公共 Pictures 目录并 `MediaScannerConnection.scanFile` 通知相册；保存成功/失败用 Toast 提示 |
+| 结果存图 | 弹窗结果卡、正文结果卡、历史记录展开卡均可保存为 PNG：用 Compose `rememberGraphicsLayer()` + `Modifier.drawWithContent { layer.record { drawContent() }; drawLayer(layer) }` 捕获**真实渲染**的结果卡（不是另画一套 Canvas），保存期间切到 capture 模式隐藏按钮/收起/点选提示等交互控件，捕获图在 Android 9+ 上可能是 `GraphicsLayer.toImageBitmap()` 返回的 HARDWARE 位图（`Bitmap.createBitmap(Picture)` + `requiresHardwareAcceleration`），合成前统一 `Bitmap.copy(ARGB_8888, false)` 复制为软件位图，避免软件 Canvas 绘制时报 `Software rendering doesn't support hardware bitmaps`；再用 Android Canvas 把软件位图合成到当前主题的纸面渐变背景上（含顶部柔光、纸纤维、角云、柔和阴影），保持与界面一致的主题配色、所选场景高亮、所问何事、真实筊杯图、卦象、简明解读、场景详解、3×3 场景速览与免责声明；输出 PNG 宽度上限 1440px（超宽等比缩放），文件名 `筊杯_<卦象>_yyyyMMdd_HHmmss.png`（重名追加 `_1`/`_2`，过滤非法字符、空标题回退“卦象”）；Android 10+ 通过 MediaStore 写入 `Pictures/JiaoBei`（`IS_PENDING` 占位，失败清理），Android 9 先申请 `WRITE_EXTERNAL_STORAGE` 后直接写公共 Pictures 目录并 `MediaScannerConnection.scanFile` 通知相册；保存成功/失败用 Toast 提示 |
 | 设置 | 四套配色主题：朱砂笺 Cinnabar、青黛卷 Indigo、玄漆描金 Lacquer（深色）、檀木简 Sandalwood；摇动投掷开关；触感反馈开关；全部写入 DataStore Preferences 单一设置源，主题全局生效（含状态栏/导航栏图标明暗） |
 | 关于 | 应用名、版本号/build、技术栈、支持范围、权限说明、应用内更新面板 |
 | 应用内更新 | 从 GitHub Releases 最新发布检查更新：版本比较、Release Notes 摘要、APK 大小/短 SHA-256 展示、HTTPS 流式下载（进度/取消）、SHA-256 校验、`FileProvider` 拉起系统安装器；失败可分场景重试 |
@@ -245,11 +245,11 @@ on:
 4. 提交版本号变更，打与版本号完全一致的 tag 并推送：
 
 ```bash
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.1.1
+git push origin v1.1.1
 ```
 
-tag 必须是 `v${APP_VERSION_NAME}`（例如 `v1.1.0`），否则 workflow 的 “Validate tag against gradle.properties” 步骤报错退出。
+tag 必须是 `v${APP_VERSION_NAME}`（例如 `v1.1.1`），否则 workflow 的 “Validate tag against gradle.properties” 步骤报错退出。
 
 ### 5.2 工作流做了什么
 
@@ -407,18 +407,18 @@ Manifest 中仅声明：
 
 最终一次执行 `tools/verify_artifacts.sh` exit 0：
 
-- `build/release-assets/JiaoBei-1.1.0.apk`：4,727,758 字节
-- `build/release-assets/JiaoBei-1.1.0.aab`：5,897,317 字节
+- `build/release-assets/JiaoBei-1.1.1.apk`：4,744,146 字节
+- `build/release-assets/JiaoBei-1.1.1.aab`：5,898,699 字节
 - `SHA256SUMS.txt`：
 
 ```
-40b9fe8213baea8449493533b7744a5a94b7718ce312c0d8dd252b0354c83323  JiaoBei-1.1.0.apk
-dc7e6d9347fa52a3b31b020b81e1e84a23f2b30222c3453746ca17542bc777e6  JiaoBei-1.1.0.aab
+e618705a6d76556e9c66f08d09a7213be79864ead2edada99ccd8bd2e34efc24  JiaoBei-1.1.1.apk
+c0aa9085cc337f49b41b13217ddb8c705362ed8721b632281da1e03959d4250e  JiaoBei-1.1.1.aab
 ```
 
 - ZIP 容器完整性：`unzip -tqq` APK/AAB 均通过；APK 含 `classes.dex`，AAB 含 `base/manifest/AndroidManifest.xml`。
 - 签名：`apksigner verify --min-sdk-version 24 --print-certs` → `Verifies`、v2 true、v3 true；测试证书 SHA-256 `7df080f62ae58847805d77b024f500280cd39b82deb303a9a6f3f79d74066a9f`。AAB `jarsigner -verify` → `jar verified.`。
-- Manifest（`aapt2 dump badging/xmltree`）：包名 `com.jiaobei.app`、versionCode 3、versionName 1.1.0、minSdk 28、targetSdk 37、label `筊杯`（`application-label:'筊杯'`）、launchable-activity `com.jiaobei.app.MainActivity`；编译后 Manifest 的 `uses-permission` 恰好为 `INTERNET`、`REQUEST_INSTALL_PACKAGES`、`WRITE_EXTERNAL_STORAGE(maxSdkVersion=28)`（脚本逐块解析断言）；badging 额外报告 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`（AndroidX 自动生成，非危险权限）及由旧版存储权限继承出的 `READ_EXTERNAL_STORAGE maxSdkVersion='28'`（源 Manifest 与编译后 Manifest 树均无该节点）；两个传感器 `uses-feature-not-required`；声明 `JiaoBeiApp`、`FileProvider`（`com.jiaobei.app.fileprovider` + `android.support.FILE_PROVIDER_PATHS`）；无其他危险权限。
+- Manifest（`aapt2 dump badging/xmltree`）：包名 `com.jiaobei.app`、versionCode 4、versionName 1.1.1、minSdk 28、targetSdk 37、label `筊杯`（`application-label:'筊杯'`）、launchable-activity `com.jiaobei.app.MainActivity`；编译后 Manifest 的 `uses-permission` 恰好为 `INTERNET`、`REQUEST_INSTALL_PACKAGES`、`WRITE_EXTERNAL_STORAGE(maxSdkVersion=28)`（脚本逐块解析断言）；badging 额外报告 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`（AndroidX 自动生成，非危险权限）及由旧版存储权限继承出的 `READ_EXTERNAL_STORAGE maxSdkVersion='28'`（源 Manifest 与编译后 Manifest 树均无该节点）；两个传感器 `uses-feature-not-required`；声明 `JiaoBeiApp`、`FileProvider`（`com.jiaobei.app.fileprovider` + `android.support.FILE_PROVIDER_PATHS`）；无其他危险权限。
 - 资源真实二进制解析（第 4 步）：用 `aapt2 dump resources` 从 APK 资源表定位 `drawable/cup_yang`、`drawable/cup_yin`、`drawable/brand_logo`、`drawable/ic_launcher_foreground`、`raw/cup_clack` 的实际文件（R8 资源优化后路径会变，本次为 `res/eI.png`、`res/t0.png`、`res/6_.png`、`res/Wn.png`、`res/_Q.wav`），同时从 AAB 的 `base/res/...` 取出同名文件；`aapt2 dump xmltree` 解析编译后的 `mipmap/ic_launcher`，确认包含 `adaptive-icon` 的 `background` / `foreground` / `monochrome` 三个节点。脚本用 Python 完整解析 PNG（校验 8 字节签名、逐块 CRC、`IDAT` zlib 解压并反滤波全部行，检查尺寸、颜色类型、透明/不透明像素与画面层次）与 WAV（`wave` 解析 RIFF/PCM 与全部采样）：
   - `cup_yang.png`：512×512、8-bit RGBA、透明像素 168,935 / 262,144、不透明像素 90,347，SHA-256 `496fe18f5698ec928add9db0f4409f2fe11b449249021a81444efc4cba36f4c7`（阳面为平整实心木面，已替换早期误生成的碗状凹面版本）
   - `cup_yin.png`：512×512、8-bit RGBA、透明像素 171,066 / 262,144、不透明像素 88,232，SHA-256 `486ee7152133c0e3baec61b1895f6eff44a7578097e1f6ff5e6da9c122d495d6`
@@ -428,7 +428,7 @@ dc7e6d9347fa52a3b31b020b81e1e84a23f2b30222c3453746ca17542bc777e6  JiaoBei-1.1.0.
   - 上述 5 个文件分别验证 APK 与 AAB 中字节完全一致。
 - `sha256sum -c SHA256SUMS.txt` 两项均 OK。
 
-GitHub 上 `v1.1.0` tag 触发的 Release workflow（run `51496673128`）已实际成功（约 5 分钟）并自动发布 Release：<https://github.com/xushujin/jiao-bei/releases/tag/v1.1.0>，资产页含 `JiaoBei-1.1.0.apk`、`JiaoBei-1.1.0.aab`、`SHA256SUMS.txt`。CI 重建产物与本地产物**字节数相同**（APK 4,727,758 / AAB 5,897,317），但哈希不同（CI 为 `dbd8e0368e2b406fb4c53836afb58dade77dfdf38cc1144338d8117f228ec9da  JiaoBei-1.1.0.apk`、`0e7fd36eda771f87ff2eb8bc673c49f672bb844aa15e7a42417c556c4b1b7929  JiaoBei-1.1.0.aab`），已在 Release 下载并核对 `SHA256SUMS.txt` 内容与 APK 响应 `content-length`。
+历史 CI 记录：`v1.1.0` tag 触发的 Release workflow（run `51496673128`）已实际成功（4m59s）并自动发布 Release：<https://github.com/xushujin/jiao-bei/releases/tag/v1.1.0>，资产页含 `JiaoBei-1.1.0.apk`、`JiaoBei-1.1.0.aab`、`SHA256SUMS.txt`（CI 哈希 `dbd8e0368e2b406fb4c53836afb58dade77dfdf38cc1144338d8117f228ec9da` / `0e7fd36eda771f87ff2eb8bc673c49f672bb844aa15e7a42417c556c4b1b7929`）。本轮 `v1.1.1`（含真机硬件位图修复）已推送 tag，待 Actions 页面确认结果后补充。
 
 ### 9.4 明确标为“未验证”的项
 
@@ -437,7 +437,7 @@ GitHub 上 `v1.1.0` tag 触发的 Release workflow（run `51496673128`）已实�
 1. **真实设备传感器与摇动手感**：`ShakeDetector` 纯 Kotlin 单测与 `ShakeSensorMonitor` Robolectric 真实 `SensorManager`/`SensorEvent` 测试已覆盖“竖直甩动触发、左右水平晃动不触发（含持续左右与陀螺仪场景）、无陀螺仪可触发、倾斜/平放姿态、降级”等逻辑，但真机上的上下晃动阈值灵敏度、左右误触、不同厂商加速度计噪声与握姿差异**未在真机摇晃验证**。
 2. **系统安装器流程**：`REQUEST_INSTALL_PACKAGES` 授权跳转、`FileProvider` 调起 `PackageInstaller`、覆盖安装同一签名高版本，未在真机/模拟器实际点通。
 3. **真实 GitHub 在线更新**：本机访问 GitHub API 匿名返回 403 rate limit，未能抓到真实 `/releases/latest` 响应；`GitHubReleaseClient/Parser` 的测试使用 `app/src/test/resources/fixtures/` 中按 GitHub REST 结构手写的 JSON。真实仓库上的检查更新、下载、SHA256SUMS 匹配、进度 UI、通知/安装链路未实测。
-4. **GitHub Actions 实际运行**：仓库 `xushujin/jiao-bei` 上 `v1.0.0`、`v1.0.1` 两个 tag 已实际触发 `.github/workflows/release.yml` 并成功自动发布 Release（`v1.0.1` 对应 run `51223136017`，约 6m20s；Release 资产 APK 4,711,334 字节 / AAB 5,867,147 字节；CI 重新构建的哈希与本地构建不同）。`v1.1.0` 对应 run `51496673128` 也已实际成功并自动发布 Release。
+4. **GitHub Actions 实际运行**：仓库 `xushujin/jiao-bei` 上 `v1.0.0`、`v1.0.1` 两个 tag 已实际触发 `.github/workflows/release.yml` 并成功自动发布 Release（`v1.0.1` 对应 run `51223136017`，约 6m20s；Release 资产 APK 4,711,334 字节 / AAB 5,867,147 字节；CI 重新构建的哈希与本地构建不同）。`v1.1.0` 对应 run `51496673128` 也已实际成功并自动发布 Release；`v1.1.1` 待推送 tag 后确认（详见 9.3）。
 5. **构建环境差异**：仓库 Actions secrets 已配置本地测试 keystore 对应的 4 个变量，`v1.0.0`/`v1.0.1` 的 CI 环境变量签名通道已在托管 runner 实际跑通；正式用户自己的发布 keystore 未提供。本地 JDK 21 构建与托管 runner 构建的 APK/AAB 字节哈希不同（D8/R8 与时间戳等环境差异），README 中记录的哈希为本地产物，CI Release 以 Release 页资产与 `SHA256SUMS.txt` 为准。
 6. **UI 视觉与真机适配**：四套主题、新版真实筊杯图与 1800ms 多阶段投掷动画（残影/翻转/冲击环/金尘）、含完整“所问何事”块、匹配场景详解与 3×3 场景速览后的紧凑结果弹窗（固定尺寸估算约 650–690dp，未在真机重新截图）在真实竖屏/小屏/横屏/折叠屏及大字体下是否确实一屏显示完整且无裁切、双字吉凶印章修复（`sealGlyphScale` 纯函数单测覆盖）是否在真机各字号档位均完整显示、3×3 场景速览点选切换与高亮（仅代码实现与编译/Lint，未做仪器或真机点击测试）、按钮字号自适应在真机/大字体下是否都能一行显示全（`shrunkButtonFontSize` 仅有纯函数单测，`onTextLayout` 链路未真机验证）、结果弹窗三按钮并排与新增“保存图片/存图”按钮排版、悬浮底栏弹簧滑块、异形屏安全区、深色主题状态栏图标、新版 Logo（自适应图标正圆/圆角/方形遮罩、主题单色图标、桌面与关于页）在真机上的实际显示，仅有 Robolectric 启动冒烟（含 label 断言）、编译与 Lint 检查，没有截图比对、仪器测试或 UI 自动化测试。
 7. **投掷音效听感与触感时序**：`cup_clack.wav` 已从生成的真实音频裁剪，并在 APK/AAB 内通过 WAV 解析验证非静音，但未在真机扬声器/耳机试听音量、音色与 1188ms 落台同步手感；`MediaPlayer` 播放链路只用编译与代码审查确认，未真机点击试听。
@@ -448,7 +448,7 @@ GitHub 上 `v1.1.0` tag 触发的 Release workflow（run `51496673128`）已实�
 12. **场景归类准确率**：`QuestionSceneClassifier` 为确定性关键词加权规则，已用 9 类典型问题 + 边界用例单测；未使用真实用户问题集评估，含混、跨场景或未收录说法可能归入“综合”，用户可在 3×3 场景速览中看到全部 9 类结果。
 13. **双字印章真机复测**：上一张用户真机截图显示“上吉”印章第二字被裁切，本轮已把双字字号从 0.52 降到 0.40、行高 0.48、强制单行并将字形宽度约束写进 `SealMarkGlyphTest`；无真机环境，未重新截图确认，结论为“单测与实际编译通过 + 尺寸核算应可完整显示”。
 
-14. **保存图片链路（真机）**：Robolectric NATIVE 已验证“真实 Compose `ResultSheet` 渲染 → `GraphicsLayer` 捕获 → 海报合成 → PNG 编码 → 二进制解码 → MediaStore 写入并读回（SDK 35）/ 旧版 Pictures 文件写入并读回（SDK 28）”，预览 PNG 已人工目视确认；但**未在真机/模拟器实际点击“保存图片/存图”**，未验证弹窗内 `withFrameNanos` 帧等待后 `layer.toImageBitmap()` 的完整交互链路、历史记录展开卡存图、Android 9 的运行时权限弹窗与“拒绝后仅提示不存图”流程、不同厂商相册对 `Pictures/JiaoBei` 的展示/重名处理、Toast 可见性，以及真机自定义字体/字号下导出的图片是否与屏幕逐像素一致（导出基于同一组件与主题，但响应式宽高由当时窗口决定）。
+14. **保存图片链路（真机）**：Robolectric NATIVE 已验证“真实 Compose `ResultSheet` 渲染 → `GraphicsLayer` 捕获 → 海报合成 → PNG 编码 → 二进制解码 → MediaStore 写入并读回（SDK 35）/ 旧版 Pictures 文件写入并读回（SDK 28）”，预览 PNG 已人工目视确认。**真机反馈与修复（v1.1.1）**：用户真机点击“保存图片”时出现 Toast `保存图片失败：Software rendering doesn't support hardware bitmaps`；根因是 Android 9+ 的 `GraphicsLayer.toImageBitmap()` 底层 `Bitmap.createBitmap(Picture)` 返回 HARDWARE 位图，而 `composeResultPoster` 用软件 Canvas 直接绘制它。v1.1.1 已改为先 `captured.copy(Bitmap.Config.ARGB_8888, false)` 得到软件位图再合成；Robolectric 的 `Bitmap.createBitmap(Picture)` 始终返回软件 ARGB_8888，无法在本地构造真实 HARDWARE 位图复现该分支，因此该修复依赖 Android `Bitmap.copy()` 对 HARDWARE→ARGB_8888 的官方读回支持，**尚未在真机重新点击验证保存成功**。此外仍未验证历史记录展开卡存图、Android 9 的运行时权限弹窗与“拒绝后仅提示不存图”流程、不同厂商相册对 `Pictures/JiaoBei` 的展示/重名处理、Toast 可见性，以及真机自定义字体/字号下导出的图片是否与屏幕逐像素一致（导出基于同一组件与主题，但响应式宽高由当时窗口决定）。
 
 此外，`.gitignore` 已排除 `local.properties`、`keystore.properties`、`keystore/`、`*.jks`、`*.keystore`；远端仓库为 `https://github.com/xushujin/jiao-bei.git`，发版流程见第 5 节。
 
@@ -484,9 +484,10 @@ GitHub 上 `v1.1.0` tag 触发的 Release workflow（run `51496673128`）已实�
 | 存储方案 + 显式迁移、禁止 destructive migration | `HistorySchema.kt`（v1→v2→v3）、`HistoryDatabase.kt`、`SettingsRepository.kt` | `HistoryDatabaseMigrationTest`（真实 SQLite v1→v3、v2→v3） |
 | 关于页：应用名+版本号+技术栈+支持范围+权限说明 | `AboutScreen.kt` | 编译检查；冒烟不校验文案 |
 | 签名双通道（本地 keystore.properties / CI 环境变量） | `app/build.gradle.kts` | 两通道均构建成功；AAB/APK 签名真实校验 |
-| 仅推送 tag 触发 CI 构建 + 自动发布 Release | `.github/workflows/release.yml` | YAML 解析通过；`v1.0.0`、`v1.0.1`、`v1.1.0`（run `51496673128`）已在 GitHub Actions 实际成功发布 Release |
+| 仅推送 tag 触发 CI 构建 + 自动发布 Release | `.github/workflows/release.yml` | YAML 解析通过；`v1.0.0`、`v1.0.1`、`v1.1.0`（run `51496673128`）已在 GitHub Actions 实际成功发布 Release；`v1.1.1` 待确认 |
 | 应用内更新：GitHub 源、下载进度、校验、安装 | `core/update/*`、`update/*`、`AboutScreen.kt` | `GitHubReleaseParserTest`、`GitHubReleaseClientTest`、`UpdateDownloaderTest`、`Sha256Test`、`FormattersTest`；在线/安装器未真机验证 |
 | 编译零警告 | `allWarningsAsErrors=true`、`lint.warningsAsErrors=true`、Compose 1.13 `BasicTextField` 新 API、`Modifier.offset {}`、`toUri()`、monochrome 图标 | Debug/Release/Lint 实际执行均为 0 警告 |
+| 修复（v1.1.1）：真机保存图片失败 `Software rendering doesn't support hardware bitmaps` | `ui/util/ResultImageExporter.kt`（`composeResultPoster` 先 `captured.copy(Bitmap.Config.ARGB_8888, false)` 将 Android 9+ `GraphicsLayer.toImageBitmap()` 的 HARDWARE 位图复制成软件位图，再绘制到软件 Canvas） | 原有 4 条 `ResultImageExportTest` 与 1 条 `ResultImageLegacySaveTest` 全过（现在均经过同一 `copy(ARGB_8888,false)` 代码路径）；Robolectric 无法构造真实 HARDWARE 位图，真机复测待用户验证 |
 | 核心逻辑单测 | 23 个测试类 | 112 条全过 |
 | 二进制/格式类解析用真实文件验证 | `tools/verify_artifacts.sh` 对真实 APK/AAB 调用 unzip/apksigner/jarsigner/aapt2/sha256sum，并用 Python 完整解析包内 PNG/WAV；`HistoryDatabaseMigrationTest` 用真实 SQLite 文件；`ShakeSensorMonitorTest` 用 Robolectric 真实 `SensorEvent` | 见 9.3；GitHub API 仅手写 fixture，未在线验证已如实标注 |
 | README 覆盖构建、签名、发版全流程 + 仓库参数表 | 本文件 | — |

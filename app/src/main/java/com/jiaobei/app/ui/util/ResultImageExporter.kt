@@ -169,10 +169,16 @@ fun composeResultPoster(
     cornerDp: Float = 24f,
 ): Bitmap {
     require(captured.width > 0 && captured.height > 0) { "Captured bitmap is empty" }
+    // On Android 9+ GraphicsLayer.toImageBitmap() is backed by a hardware Bitmap
+    // (Bitmap.createBitmap(Picture) with requiresHardwareAcceleration). A software
+    // Canvas cannot draw a HARDWARE bitmap, so always copy it into a software
+    // ARGB_8888 bitmap first. Bitmap.copy() supports HARDWARE -> ARGB_8888 readback.
+    val source = captured.copy(Bitmap.Config.ARGB_8888, false)
+        ?: throw IOException("无法读取结果卡片图像")
     val safeDensity = density.coerceIn(1f, 4f)
     val pad = (paddingDp * safeDensity).roundToInt().coerceAtLeast(16)
-    val outWidth = captured.width + pad * 2
-    val outHeight = captured.height + pad * 2
+    val outWidth = source.width + pad * 2
+    val outHeight = source.height + pad * 2
     val output = createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(output)
 
@@ -270,8 +276,8 @@ fun composeResultPoster(
     val cardRect = RectF(
         pad.toFloat(),
         pad.toFloat(),
-        (pad + captured.width).toFloat(),
-        (pad + captured.height).toFloat(),
+        (pad + source.width).toFloat(),
+        (pad + source.height).toFloat(),
     )
     val radius = cornerDp * safeDensity
     val shadowArgb = palette.shadow.toArgb()
@@ -286,7 +292,7 @@ fun composeResultPoster(
             shadowPaint,
         )
     }
-    canvas.drawBitmap(captured, pad.toFloat(), pad.toFloat(), Paint(Paint.ANTI_ALIAS_FLAG))
+    canvas.drawBitmap(source, pad.toFloat(), pad.toFloat(), Paint(Paint.ANTI_ALIAS_FLAG))
 
     if (outWidth > RESULT_IMAGE_MAX_WIDTH_PX) {
         val scaledHeight = (outHeight * (RESULT_IMAGE_MAX_WIDTH_PX / outWidth.toFloat())).roundToInt()
