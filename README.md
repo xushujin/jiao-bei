@@ -428,7 +428,7 @@ c0aa9085cc337f49b41b13217ddb8c705362ed8721b632281da1e03959d4250e  JiaoBei-1.1.1.
   - 上述 5 个文件分别验证 APK 与 AAB 中字节完全一致。
 - `sha256sum -c SHA256SUMS.txt` 两项均 OK。
 
-历史 CI 记录：`v1.1.0` tag 触发的 Release workflow（run `51496673128`）已实际成功（4m59s）并自动发布 Release：<https://github.com/xushujin/jiao-bei/releases/tag/v1.1.0>，资产页含 `JiaoBei-1.1.0.apk`、`JiaoBei-1.1.0.aab`、`SHA256SUMS.txt`（CI 哈希 `dbd8e0368e2b406fb4c53836afb58dade77dfdf38cc1144338d8117f228ec9da` / `0e7fd36eda771f87ff2eb8bc673c49f672bb844aa15e7a42417c556c4b1b7929`）。本轮 `v1.1.1`（含真机硬件位图修复）已推送 tag，待 Actions 页面确认结果后补充。
+历史 CI 记录：`v1.1.0` tag 触发的 Release workflow（run `51496673128`）已实际成功（4m59s）并自动发布 Release：<https://github.com/xushujin/jiao-bei/releases/tag/v1.1.0>，资产页含 `JiaoBei-1.1.0.apk`、`JiaoBei-1.1.0.aab`、`SHA256SUMS.txt`（CI 哈希 `dbd8e0368e2b406fb4c53836afb58dade77dfdf38cc1144338d8117f228ec9da` / `0e7fd36eda771f87ff2eb8bc673c49f672bb844aa15e7a42417c556c4b1b7929`）。`v1.1.1`（真机硬件位图修复）tag 触发的 Release workflow（run `51503119577`）已实际成功（约 5 分钟）并自动发布 Release：<https://github.com/xushujin/jiao-bei/releases/tag/v1.1.1>，资产页含 `JiaoBei-1.1.1.apk`（4,744,146 字节）、`JiaoBei-1.1.1.aab`（5,898,672 字节）、`SHA256SUMS.txt`；CI 哈希为 `883a2c345d7e98c5b3c1fabfb28075d10d0a17694314bb60998c24d3b75d67c9  JiaoBei-1.1.1.apk`、`2179520ff8c0f16911716e830be356cda2e78cc728acd09d56dd5094aa8fb288  JiaoBei-1.1.1.aab`，已在 Release 下载核对 `SHA256SUMS.txt` 与 APK/AAB 响应 `content-length`。
 
 ### 9.4 明确标为“未验证”的项
 
@@ -437,7 +437,7 @@ c0aa9085cc337f49b41b13217ddb8c705362ed8721b632281da1e03959d4250e  JiaoBei-1.1.1.
 1. **真实设备传感器与摇动手感**：`ShakeDetector` 纯 Kotlin 单测与 `ShakeSensorMonitor` Robolectric 真实 `SensorManager`/`SensorEvent` 测试已覆盖“竖直甩动触发、左右水平晃动不触发（含持续左右与陀螺仪场景）、无陀螺仪可触发、倾斜/平放姿态、降级”等逻辑，但真机上的上下晃动阈值灵敏度、左右误触、不同厂商加速度计噪声与握姿差异**未在真机摇晃验证**。
 2. **系统安装器流程**：`REQUEST_INSTALL_PACKAGES` 授权跳转、`FileProvider` 调起 `PackageInstaller`、覆盖安装同一签名高版本，未在真机/模拟器实际点通。
 3. **真实 GitHub 在线更新**：本机访问 GitHub API 匿名返回 403 rate limit，未能抓到真实 `/releases/latest` 响应；`GitHubReleaseClient/Parser` 的测试使用 `app/src/test/resources/fixtures/` 中按 GitHub REST 结构手写的 JSON。真实仓库上的检查更新、下载、SHA256SUMS 匹配、进度 UI、通知/安装链路未实测。
-4. **GitHub Actions 实际运行**：仓库 `xushujin/jiao-bei` 上 `v1.0.0`、`v1.0.1` 两个 tag 已实际触发 `.github/workflows/release.yml` 并成功自动发布 Release（`v1.0.1` 对应 run `51223136017`，约 6m20s；Release 资产 APK 4,711,334 字节 / AAB 5,867,147 字节；CI 重新构建的哈希与本地构建不同）。`v1.1.0` 对应 run `51496673128` 也已实际成功并自动发布 Release；`v1.1.1` 待推送 tag 后确认（详见 9.3）。
+4. **GitHub Actions 实际运行**：仓库 `xushujin/jiao-bei` 上 `v1.0.0`、`v1.0.1` 两个 tag 已实际触发 `.github/workflows/release.yml` 并成功自动发布 Release（`v1.0.1` 对应 run `51223136017`，约 6m20s；Release 资产 APK 4,711,334 字节 / AAB 5,867,147 字节；CI 重新构建的哈希与本地构建不同）。`v1.1.0` 对应 run `51496673128` 也已实际成功并自动发布 Release；`v1.1.1` 对应 run `51503119577` 也已实际成功并自动发布 Release。
 5. **构建环境差异**：仓库 Actions secrets 已配置本地测试 keystore 对应的 4 个变量，`v1.0.0`/`v1.0.1` 的 CI 环境变量签名通道已在托管 runner 实际跑通；正式用户自己的发布 keystore 未提供。本地 JDK 21 构建与托管 runner 构建的 APK/AAB 字节哈希不同（D8/R8 与时间戳等环境差异），README 中记录的哈希为本地产物，CI Release 以 Release 页资产与 `SHA256SUMS.txt` 为准。
 6. **UI 视觉与真机适配**：四套主题、新版真实筊杯图与 1800ms 多阶段投掷动画（残影/翻转/冲击环/金尘）、含完整“所问何事”块、匹配场景详解与 3×3 场景速览后的紧凑结果弹窗（固定尺寸估算约 650–690dp，未在真机重新截图）在真实竖屏/小屏/横屏/折叠屏及大字体下是否确实一屏显示完整且无裁切、双字吉凶印章修复（`sealGlyphScale` 纯函数单测覆盖）是否在真机各字号档位均完整显示、3×3 场景速览点选切换与高亮（仅代码实现与编译/Lint，未做仪器或真机点击测试）、按钮字号自适应在真机/大字体下是否都能一行显示全（`shrunkButtonFontSize` 仅有纯函数单测，`onTextLayout` 链路未真机验证）、结果弹窗三按钮并排与新增“保存图片/存图”按钮排版、悬浮底栏弹簧滑块、异形屏安全区、深色主题状态栏图标、新版 Logo（自适应图标正圆/圆角/方形遮罩、主题单色图标、桌面与关于页）在真机上的实际显示，仅有 Robolectric 启动冒烟（含 label 断言）、编译与 Lint 检查，没有截图比对、仪器测试或 UI 自动化测试。
 7. **投掷音效听感与触感时序**：`cup_clack.wav` 已从生成的真实音频裁剪，并在 APK/AAB 内通过 WAV 解析验证非静音，但未在真机扬声器/耳机试听音量、音色与 1188ms 落台同步手感；`MediaPlayer` 播放链路只用编译与代码审查确认，未真机点击试听。
@@ -484,7 +484,7 @@ c0aa9085cc337f49b41b13217ddb8c705362ed8721b632281da1e03959d4250e  JiaoBei-1.1.1.
 | 存储方案 + 显式迁移、禁止 destructive migration | `HistorySchema.kt`（v1→v2→v3）、`HistoryDatabase.kt`、`SettingsRepository.kt` | `HistoryDatabaseMigrationTest`（真实 SQLite v1→v3、v2→v3） |
 | 关于页：应用名+版本号+技术栈+支持范围+权限说明 | `AboutScreen.kt` | 编译检查；冒烟不校验文案 |
 | 签名双通道（本地 keystore.properties / CI 环境变量） | `app/build.gradle.kts` | 两通道均构建成功；AAB/APK 签名真实校验 |
-| 仅推送 tag 触发 CI 构建 + 自动发布 Release | `.github/workflows/release.yml` | YAML 解析通过；`v1.0.0`、`v1.0.1`、`v1.1.0`（run `51496673128`）已在 GitHub Actions 实际成功发布 Release；`v1.1.1` 待确认 |
+| 仅推送 tag 触发 CI 构建 + 自动发布 Release | `.github/workflows/release.yml` | YAML 解析通过；`v1.0.0`、`v1.0.1`、`v1.1.0`（run `51496673128`）已在 GitHub Actions 实际成功发布 Release；`v1.1.1`（run `51503119577`）已成功发布 Release |
 | 应用内更新：GitHub 源、下载进度、校验、安装 | `core/update/*`、`update/*`、`AboutScreen.kt` | `GitHubReleaseParserTest`、`GitHubReleaseClientTest`、`UpdateDownloaderTest`、`Sha256Test`、`FormattersTest`；在线/安装器未真机验证 |
 | 编译零警告 | `allWarningsAsErrors=true`、`lint.warningsAsErrors=true`、Compose 1.13 `BasicTextField` 新 API、`Modifier.offset {}`、`toUri()`、monochrome 图标 | Debug/Release/Lint 实际执行均为 0 警告 |
 | 修复（v1.1.1）：真机保存图片失败 `Software rendering doesn't support hardware bitmaps` | `ui/util/ResultImageExporter.kt`（`composeResultPoster` 先 `captured.copy(Bitmap.Config.ARGB_8888, false)` 将 Android 9+ `GraphicsLayer.toImageBitmap()` 的 HARDWARE 位图复制成软件位图，再绘制到软件 Canvas） | 原有 4 条 `ResultImageExportTest` 与 1 条 `ResultImageLegacySaveTest` 全过（现在均经过同一 `copy(ARGB_8888,false)` 代码路径）；Robolectric 无法构造真实 HARDWARE 位图，真机复测待用户验证 |
