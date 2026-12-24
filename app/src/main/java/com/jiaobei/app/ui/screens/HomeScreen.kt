@@ -55,8 +55,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -70,11 +73,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.jiaobei.app.core.divination.CupFace
-import com.jiaobei.app.core.divination.DivinationPattern
 import com.jiaobei.app.core.divination.DivinationReading
 import com.jiaobei.app.core.divination.QuestionScene
 import com.jiaobei.app.core.divination.QuestionSceneClassifier
-import com.jiaobei.app.core.divination.SceneGuidance
 import com.jiaobei.app.core.divination.SceneReadingCatalog
 import com.jiaobei.app.core.divination.TossSource
 import com.jiaobei.app.data.settings.AppSettings
@@ -84,7 +85,6 @@ import com.jiaobei.app.ui.HomeState
 import com.jiaobei.app.ui.MAX_QUESTION_LENGTH
 import com.jiaobei.app.ui.components.CupArt
 import com.jiaobei.app.ui.components.CupStage
-import com.jiaobei.app.ui.components.FaceDot
 import com.jiaobei.app.ui.components.FortuneBadge
 import com.jiaobei.app.ui.components.JbOrnamentDivider
 import com.jiaobei.app.ui.components.JbPaperCard
@@ -96,6 +96,7 @@ import com.jiaobei.app.ui.components.SealMark
 import com.jiaobei.app.ui.components.TOSS_LANDING_MS
 import com.jiaobei.app.ui.theme.JbTheme
 import com.jiaobei.app.ui.util.CupSoundPlayer
+import com.jiaobei.app.ui.util.rememberResultImageExport
 import kotlinx.coroutines.delay
 
 private val QUICK_PROMPTS: List<Pair<String, String>> = listOf(
@@ -113,6 +114,7 @@ fun HomeScreen(
     onToss: (TossSource) -> Unit,
     onNewQuestion: () -> Unit,
     onShare: () -> Unit,
+    onNotify: (String) -> Unit,
 ) {
     val p = JbTheme.palette
     val context = LocalContext.current
@@ -240,6 +242,7 @@ fun HomeScreen(
                             tossToken = state.tossToken,
                             onNewQuestion = onNewQuestion,
                             onShare = onShare,
+                            onNotify = onNotify,
                         )
                     }
                 }
@@ -279,6 +282,7 @@ fun HomeScreen(
                     showResultDialog = false
                     onShare()
                 },
+                onNotify = onNotify,
             )
         }
     }
@@ -487,219 +491,6 @@ private fun QuickPromptChip(
     }
 }
 
-/** Full, readable question block shared by the in-page result card and the result dialog. */
-@Composable
-private fun QuestionAskedBlock(
-    question: String,
-    scene: QuestionScene,
-    compact: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val p = JbTheme.palette
-    val shape = RoundedCornerShape(if (compact) 12.dp else 14.dp)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(p.cinnabar.copy(alpha = if (p.isDark) 0.15f else 0.055f))
-            .border(1.dp, p.goldSoft.copy(alpha = 0.34f), shape)
-            .padding(
-                horizontal = if (compact) 9.dp else 14.dp,
-                vertical = if (compact) 5.dp else 10.dp,
-            ),
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            JbSectionLabel("所问何事")
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "所问归类 · ${scene.label}",
-                fontSize = if (compact) 9.5.sp else 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = p.cinnabar,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-        Spacer(Modifier.height(if (compact) 1.dp else 4.dp))
-        Text(
-            text = question,
-            fontSize = if (compact) 12.5.sp else 15.sp,
-            lineHeight = if (compact) 16.5.sp else 23.sp,
-            fontWeight = FontWeight.Medium,
-            color = p.ink,
-            maxLines = 6,
-            overflow = TextOverflow.Clip,
-        )
-    }
-}
-
-/** Highlighted reading for the scene the question was classified into. */
-@Composable
-private fun SceneDetailCard(
-    pattern: DivinationPattern,
-    guidance: SceneGuidance,
-    compact: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val p = JbTheme.palette
-    val shape = RoundedCornerShape(if (compact) 12.dp else 14.dp)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(p.paperDeep.copy(alpha = 0.40f))
-            .border(1.dp, p.goldSoft.copy(alpha = 0.30f), shape)
-            .padding(
-                horizontal = if (compact) 9.dp else 14.dp,
-                vertical = if (compact) 5.dp else 10.dp,
-            ),
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "场景详解 · ${guidance.scene.label}",
-                fontSize = if (compact) 10.sp else 12.sp,
-                lineHeight = if (compact) 13.sp else 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = p.cinnabar,
-                maxLines = 1,
-                softWrap = false,
-            )
-            Spacer(Modifier.width(6.dp))
-            Box(
-                Modifier
-                    .size(if (compact) 4.dp else 5.dp)
-                    .clip(CircleShape)
-                    .background(p.gold),
-            )
-            Spacer(Modifier.width(5.dp))
-            Text(
-                text = guidance.verdict,
-                fontSize = if (compact) 10.5.sp else 12.5.sp,
-                lineHeight = if (compact) 13.sp else 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = p.ink,
-                maxLines = 1,
-                softWrap = false,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = pattern.title,
-                fontSize = if (compact) 9.5.sp else 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = p.inkMuted,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-        Spacer(Modifier.height(if (compact) 1.dp else 4.dp))
-        Text(
-            text = guidance.detail,
-            fontSize = if (compact) 11.5.sp else 14.sp,
-            lineHeight = if (compact) 15.5.sp else 21.sp,
-            color = p.ink,
-            maxLines = 3,
-            overflow = TextOverflow.Clip,
-        )
-        if (!compact) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "行止总纲：${pattern.advice}",
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
-                color = p.inkMuted,
-            )
-        }
-    }
-}
-
-/** 3 x 3 overview of every life scene, with the classified scene highlighted. */
-@Composable
-private fun SceneOverviewGrid(
-    pattern: DivinationPattern,
-    activeScene: QuestionScene,
-    onSelect: (QuestionScene) -> Unit,
-    compact: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val p = JbTheme.palette
-    val items = remember(pattern) { SceneReadingCatalog.all(pattern) }
-    val tileGap = if (compact) 4.dp else 8.dp
-    val shape = RoundedCornerShape(if (compact) 9.dp else 12.dp)
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(tileGap),
-    ) {
-        items.chunked(3).forEach { rowItems ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(tileGap),
-            ) {
-                rowItems.forEach { guidance ->
-                    val active = guidance.scene == activeScene
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(shape)
-                            .background(
-                                if (active) {
-                                    p.cinnabar.copy(alpha = if (p.isDark) 0.24f else 0.10f)
-                                } else {
-                                    p.paperDeep.copy(alpha = 0.34f)
-                                },
-                            )
-                            .border(
-                                width = if (active) 1.2.dp else 1.dp,
-                                color = if (active) {
-                                    p.cinnabar.copy(alpha = 0.78f)
-                                } else {
-                                    p.goldSoft.copy(alpha = 0.26f)
-                                },
-                                shape = shape,
-                            )
-                            .clickable { onSelect(guidance.scene) }
-                            .padding(
-                                horizontal = if (compact) 5.dp else 9.dp,
-                                vertical = if (compact) 4.dp else 7.dp,
-                            ),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = guidance.scene.label,
-                                fontSize = if (compact) 9.sp else 11.sp,
-                                lineHeight = if (compact) 11.5.sp else 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (active) p.cinnabar else p.inkMuted,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                            if (active) {
-                                Spacer(Modifier.width(3.dp))
-                                Box(
-                                    Modifier
-                                        .size(if (compact) 3.5.dp else 4.5.dp)
-                                        .clip(CircleShape)
-                                        .background(p.cinnabar),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(1.dp))
-                        Text(
-                            text = guidance.verdict,
-                            fontSize = if (compact) 10.sp else 12.sp,
-                            lineHeight = if (compact) 12.5.sp else 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (active) p.cinnabar else p.ink,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Clip,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun ResultCard(
     question: String,
@@ -708,6 +499,7 @@ private fun ResultCard(
     tossToken: Int,
     onNewQuestion: () -> Unit,
     onShare: () -> Unit,
+    onNotify: (String) -> Unit,
 ) {
     val p = JbTheme.palette
     val pattern = reading.pattern
@@ -716,8 +508,20 @@ private fun ResultCard(
     val guidance = remember(pattern, selectedScene) {
         SceneReadingCatalog.guidance(pattern, selectedScene)
     }
+    val captureLayer = rememberGraphicsLayer()
+    val export = rememberResultImageExport(
+        layer = captureLayer,
+        palette = p,
+        patternTitle = pattern.title,
+        onNotify = onNotify,
+    )
     JbPaperCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawWithContent {
+                captureLayer.record { this@drawWithContent.drawContent() }
+                drawLayer(captureLayer)
+            },
         corner = 24.dp,
         contentPadding = PaddingValues(20.dp),
     ) {
@@ -755,14 +559,7 @@ private fun ResultCard(
         Spacer(Modifier.height(12.dp))
         QuestionAskedBlock(question = question, scene = scene, compact = false)
         Spacer(Modifier.height(14.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            reading.faces.forEach { face ->
-                FaceChip(face = face, modifier = Modifier.weight(1f))
-            }
-        }
+        CupFaceRow(faces = reading.faces, cupSize = 54.dp, tight = false)
         Spacer(Modifier.height(16.dp))
         JbOrnamentDivider()
         Spacer(Modifier.height(14.dp))
@@ -779,40 +576,49 @@ private fun ResultCard(
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             JbSectionLabel("场景速览 · 九类所问")
             Spacer(Modifier.weight(1f))
-            Text(
-                text = "点选切换解读",
-                fontSize = 11.sp,
-                color = p.inkMuted,
-                maxLines = 1,
-                softWrap = false,
-            )
+            if (!export.isCapturing) {
+                Text(
+                    text = "点选切换解读",
+                    fontSize = 11.sp,
+                    color = p.inkMuted,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
         Spacer(Modifier.height(6.dp))
         SceneOverviewGrid(
             pattern = pattern,
             activeScene = selectedScene,
-            onSelect = { selectedScene = it },
+            onSelect = if (export.isCapturing) ({}) else ({ selectedScene = it }),
             compact = false,
         )
         Spacer(Modifier.height(10.dp))
         SceneDetailCard(pattern = pattern, guidance = guidance, compact = false)
-        Spacer(Modifier.height(16.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            JbSecondaryButton(
-                text = "再问一卦",
-                onClick = onNewQuestion,
-                glyph = "再",
-                modifier = Modifier.weight(1f),
-            )
-            JbPrimaryButton(
-                text = "分享此卦",
-                onClick = onShare,
-                glyph = "享",
-                modifier = Modifier.weight(1f),
-            )
+        if (!export.isCapturing) {
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                JbSecondaryButton(
+                    text = "再问一卦",
+                    onClick = onNewQuestion,
+                    modifier = Modifier.weight(1f),
+                )
+                JbSecondaryButton(
+                    text = "分享此卦",
+                    onClick = onShare,
+                    modifier = Modifier.weight(1f),
+                )
+                JbPrimaryButton(
+                    text = if (export.isSaving) "保存中…" else "保存图片",
+                    onClick = export.onSaveClick,
+                    enabled = !export.isSaving,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
         Spacer(Modifier.height(10.dp))
         Text(
@@ -853,45 +659,6 @@ private fun AdviceBlock(advice: String) {
     }
 }
 
-@Composable
-private fun FaceChip(
-    face: CupFace,
-    modifier: Modifier = Modifier,
-) {
-    val p = JbTheme.palette
-    val shape = RoundedCornerShape(14.dp)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(p.surfaceRaised.copy(alpha = 0.62f))
-            .border(1.dp, p.goldSoft.copy(alpha = 0.32f), shape)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        FaceDot(face = face, size = 30.dp)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = face.cupName,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = p.ink,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = face.faceHint,
-            fontSize = 10.sp,
-            lineHeight = 14.sp,
-            color = p.inkMuted,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-        )
-    }
-}
-
 /** Compact result sheet that pops up automatically and aims to fit on one phone screen. */
 @Composable
 private fun ResultDialog(
@@ -902,14 +669,19 @@ private fun ResultDialog(
     onDismiss: () -> Unit,
     onNewQuestion: () -> Unit,
     onShare: () -> Unit,
+    onNotify: (String) -> Unit,
 ) {
     val p = JbTheme.palette
     val pattern = reading.pattern
     val scene = remember(question) { QuestionSceneClassifier.classify(question) }
     var selectedScene by remember(question, pattern, tossToken) { mutableStateOf(scene) }
-    val guidance = remember(pattern, selectedScene) {
-        SceneReadingCatalog.guidance(pattern, selectedScene)
-    }
+    val captureLayer = rememberGraphicsLayer()
+    val export = rememberResultImageExport(
+        layer = captureLayer,
+        palette = p,
+        patternTitle = pattern.title,
+        onNotify = onNotify,
+    )
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -937,165 +709,36 @@ private fun ResultDialog(
                 else -> 18.dp
             }
             val gap = if (compact) 7.dp else 9.dp
-            JbPaperCard(
-                modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight),
-                corner = 24.dp,
-                contentPadding = PaddingValues(pad),
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = maxHeight)
+                    .verticalScroll(rememberScrollState()),
             ) {
-                Column(
+                ResultSheet(
+                    question = question,
+                    reading = reading,
+                    source = source,
+                    selectedScene = selectedScene,
+                    onSelectScene = { selectedScene = it },
+                    compact = compact,
+                    tight = tight,
+                    cupSize = cupSize,
+                    pad = pad,
+                    gap = gap,
+                    captureMode = export.isCapturing,
+                    savingImage = export.isSaving,
+                    onDismiss = onDismiss,
+                    onNewQuestion = onNewQuestion,
+                    onShare = onShare,
+                    onSaveImage = export.onSaveClick,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        JbSectionLabel("落筊结果")
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = "${source?.label ?: TossSource.MANUAL.label}投掷 · 二筊",
-                            fontSize = 10.sp,
-                            color = p.inkMuted,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        JbTinyAction(text = "收起", onClick = onDismiss)
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = pattern.title,
-                                    style = MaterialTheme.typography.headlineLarge.copy(
-                                        fontSize = if (compact) 27.sp else 31.sp,
-                                        lineHeight = if (compact) 33.sp else 37.sp,
-                                    ),
-                                    color = p.ink,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                FortuneBadge(label = pattern.fortune.label, tone = pattern.fortune.tone)
-                            }
-                            Spacer(Modifier.height(1.dp))
-                            Text(
-                                text = pattern.verse,
-                                fontSize = if (compact) 12.5.sp else 13.5.sp,
-                                lineHeight = if (compact) 17.sp else 18.sp,
-                                color = p.inkMuted,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        SealMark(size = if (compact) 40.dp else 46.dp, glyph = pattern.fortune.label.take(2))
-                    }
-                    Spacer(Modifier.height(gap))
-                    QuestionAskedBlock(question = question, scene = scene, compact = true)
-                    Spacer(Modifier.height(gap))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        reading.faces.forEach { face ->
-                            val shape = RoundedCornerShape(14.dp)
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(shape)
-                                    .background(p.paperDeep.copy(alpha = 0.36f))
-                                    .border(1.dp, p.goldSoft.copy(alpha = 0.28f), shape)
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CupArt(face = face, modifier = Modifier.size(cupSize))
-                                Spacer(Modifier.width(5.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = face.cupName,
-                                        fontSize = if (tight) 10.sp else 11.sp,
-                                        lineHeight = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = p.ink,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = face.faceHint,
-                                        fontSize = 9.5.sp,
-                                        lineHeight = 13.sp,
-                                        color = p.inkMuted,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(gap))
-                    JbSectionLabel("简明解读")
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = pattern.interpretation,
-                        fontSize = if (compact) 12.5.sp else 13.sp,
-                        lineHeight = if (compact) 16.5.sp else 19.sp,
-                        color = p.ink,
-                        maxLines = 4,
-                        overflow = TextOverflow.Clip,
-                    )
-                    Spacer(Modifier.height(if (compact) 5.dp else 7.dp))
-                    SceneDetailCard(pattern = pattern, guidance = guidance, compact = true)
-                    Spacer(Modifier.height(gap))
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        JbSectionLabel("场景速览 · 九类所问")
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = "点选切换解读",
-                            fontSize = if (compact) 9.sp else 10.sp,
-                            color = p.inkMuted,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    SceneOverviewGrid(
-                        pattern = pattern,
-                        activeScene = selectedScene,
-                        onSelect = { selectedScene = it },
-                        compact = true,
-                    )
-                    Spacer(Modifier.height(gap))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        JbSecondaryButton(
-                            text = "再问一卦",
-                            onClick = onNewQuestion,
-                            glyph = "再",
-                            modifier = Modifier.weight(1f),
-                        )
-                        JbPrimaryButton(
-                            text = "分享此卦",
-                            onClick = onShare,
-                            glyph = "享",
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "问筊为传统民俗文化体验，解读仅供自省与娱乐参考。",
-                        fontSize = 9.5.sp,
-                        lineHeight = 13.sp,
-                        color = p.inkMuted.copy(alpha = 0.85f),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                        .drawWithContent {
+                            captureLayer.record { this@drawWithContent.drawContent() }
+                            drawLayer(captureLayer)
+                        },
+                )
             }
         }
     }

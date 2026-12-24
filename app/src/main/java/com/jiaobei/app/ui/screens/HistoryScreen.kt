@@ -31,6 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,6 +56,7 @@ import com.jiaobei.app.ui.components.JbSectionLabel
 import com.jiaobei.app.ui.components.JbSoftDivider
 import com.jiaobei.app.ui.components.JbTinyAction
 import com.jiaobei.app.ui.theme.JbTheme
+import com.jiaobei.app.ui.util.rememberResultImageExport
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -65,6 +69,7 @@ fun HistoryScreen(
     onClearAll: () -> Unit,
     onShare: (DivinationRecord) -> Unit,
     onGoHome: () -> Unit,
+    onNotify: (String) -> Unit,
 ) {
     val p = JbTheme.palette
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
@@ -134,6 +139,7 @@ fun HistoryScreen(
                     onToggleFavorite = { onToggleFavorite(record) },
                     onShare = { onShare(record) },
                     onDelete = { pendingDelete = record },
+                    onNotify = onNotify,
                 )
             }
             item(key = "history_footer") {
@@ -238,6 +244,7 @@ private fun HistoryCard(
     onToggleFavorite: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
+    onNotify: (String) -> Unit,
 ) {
     val p = JbTheme.palette
     val pattern = record.pattern
@@ -246,8 +253,21 @@ private fun HistoryCard(
     val timeText = remember(record.createdAtMillis) {
         SimpleDateFormat("yyyy年M月d日 HH:mm", Locale.CHINA).format(Date(record.createdAtMillis))
     }
+    val captureLayer = rememberGraphicsLayer()
+    val export = rememberResultImageExport(
+        layer = captureLayer,
+        palette = p,
+        patternTitle = pattern.title,
+        onNotify = onNotify,
+    )
     JbPaperCard(
-        modifier = Modifier.fillMaxWidth().animateContentSize(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (export.isCapturing) Modifier else Modifier.animateContentSize())
+            .drawWithContent {
+                captureLayer.record { this@drawWithContent.drawContent() }
+                drawLayer(captureLayer)
+            },
         corner = 20.dp,
         contentPadding = PaddingValues(16.dp),
     ) {
@@ -380,25 +400,33 @@ private fun HistoryCard(
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            JbTinyAction(
-                text = if (expanded) "收起解读" else "展开解读",
-                onClick = onToggleExpand,
-                emphasized = !expanded,
-            )
-            Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (!export.isCapturing) {
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 JbTinyAction(
-                    text = if (record.favorite) "已藏" else "收藏",
-                    onClick = onToggleFavorite,
-                    emphasized = record.favorite,
+                    text = if (expanded) "收起解读" else "展开解读",
+                    onClick = onToggleExpand,
+                    emphasized = !expanded,
                 )
-                JbTinyAction(text = "分享", onClick = onShare)
-                JbTinyAction(text = "删除", onClick = onDelete)
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    JbTinyAction(
+                        text = if (record.favorite) "已藏" else "收藏",
+                        onClick = onToggleFavorite,
+                        emphasized = record.favorite,
+                    )
+                    JbTinyAction(text = "分享", onClick = onShare)
+                    if (expanded) {
+                        JbTinyAction(
+                            text = if (export.isSaving) "存图中" else "存图",
+                            onClick = export.onSaveClick,
+                        )
+                    }
+                    JbTinyAction(text = "删除", onClick = onDelete)
+                }
             }
         }
     }

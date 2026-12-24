@@ -1,5 +1,6 @@
 package com.jiaobei.app.ui
 
+import android.widget.Toast
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -53,6 +54,9 @@ fun JiaoBeiRoot(viewModel: MainViewModel) {
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val notifyUser: (String) -> Unit = { message ->
+        Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
@@ -120,6 +124,7 @@ fun JiaoBeiRoot(viewModel: MainViewModel) {
                                     ShareHelper.shareText(context, text)
                                 }
                             },
+                            onNotify = notifyUser,
                         )
                         MainTab.HISTORY -> HistoryScreen(
                             records = history,
@@ -137,6 +142,7 @@ fun JiaoBeiRoot(viewModel: MainViewModel) {
                                 selectedTab = MainTab.HOME
                                 viewModel.newQuestion()
                             },
+                            onNotify = notifyUser,
                         )
                         MainTab.SETTINGS -> SettingsScreen(
                             settings = settings,

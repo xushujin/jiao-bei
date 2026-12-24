@@ -72,6 +72,8 @@ grep -q "targetSdkVersion:'37'" "$REPORT_DIR/badging.txt"
 grep -q "application-label:'筊杯'" "$REPORT_DIR/badging.txt"
 grep -q "uses-permission: name='android.permission.INTERNET'" "$REPORT_DIR/badging.txt"
 grep -q "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'" "$REPORT_DIR/badging.txt"
+grep -q "uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE' maxSdkVersion='28'" "$REPORT_DIR/badging.txt"
+grep -q "uses-permission: name='android.permission.READ_EXTERNAL_STORAGE' maxSdkVersion='28'" "$REPORT_DIR/badging.txt"
 grep -q "uses-feature-not-required: name='android.hardware.sensor.accelerometer'" "$REPORT_DIR/badging.txt"
 grep -q "uses-feature-not-required: name='android.hardware.sensor.gyroscope'" "$REPORT_DIR/badging.txt"
 grep -q "launchable-activity: name='com.jiaobei.app.MainActivity'" "$REPORT_DIR/badging.txt"
@@ -80,10 +82,27 @@ grep -q 'com.jiaobei.app.JiaoBeiApp' "$REPORT_DIR/manifest-tree.txt"
 grep -q 'androidx.core.content.FileProvider' "$REPORT_DIR/manifest-tree.txt"
 grep -q 'com.jiaobei.app.fileprovider' "$REPORT_DIR/manifest-tree.txt"
 grep -q 'android.support.FILE_PROVIDER_PATHS' "$REPORT_DIR/manifest-tree.txt"
-if grep -q 'WRITE_EXTERNAL_STORAGE\|READ_EXTERNAL_STORAGE\|ACCESS_FINE_LOCATION\|CAMERA' "$REPORT_DIR/manifest-tree.txt"; then
-  echo "Unexpected dangerous permission found in manifest" >&2
-  exit 1
-fi
+python3 - "$REPORT_DIR/manifest-tree.txt" <<'PYPERM'
+import re, sys
+from pathlib import Path
+text = Path(sys.argv[1]).read_text()
+blocks = text.split("E: uses-permission")[1:]
+perms = {}
+for block in blocks:
+    segment = block.split("E: uses-")[0]
+    name = re.search(r"android\.permission\.[A-Z0-9_]+", segment)
+    if not name:
+        continue
+    max_sdk = re.search(r"maxSdkVersion\(0x01010271\)=(\d+)", segment)
+    perms[name.group(0)] = int(max_sdk.group(1)) if max_sdk else None
+expected = {
+    "android.permission.INTERNET": None,
+    "android.permission.REQUEST_INSTALL_PACKAGES": None,
+    "android.permission.WRITE_EXTERNAL_STORAGE": 28,
+}
+assert perms == expected, f"unexpected manifest permissions: {perms}"
+print(f"manifest permissions OK: {sorted(perms)}")
+PYPERM
 
 echo "[4/6] Bundled image / sound / icon binary checks"
 "$AAPT2" dump resources "$APK" > "$REPORT_DIR/resources.txt"
